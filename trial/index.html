@@ -1044,7 +1044,25 @@ const SRC_SURG = [
   { id: 'su16', title: 'Prostate, Urethra & Penis', qs: 47, file: 'Medixella_Surgery_Set16_Prostate_Urethra_Penis_OnePage_Sheets.pdf' },
   { id: 'su17', title: 'Testis & Transplantation', qs: 68, file: 'Medixella_Surgery_Set17_Testis_Transplantation_OnePage_Sheets.pdf' }
 ];
-const SRC_ALL = SRC_PDFS.concat(SRC_PEDS, SRC_SURG);
+const SRC_OBS = [
+  { id: 'ob1', title: 'Antenatal Care & Physiology', qs: 32, file: 'Medixella_Obstetrics_Set1_Antenatal_Physiology_OnePage_Sheets.pdf' },
+  { id: 'ob2', title: 'Fetus, Placenta, Liquor & Twins', qs: 46, file: 'Medixella_Obstetrics_Set2_Fetus_Placenta_Liquor_Twins_OnePage_Sheets.pdf' },
+  { id: 'ob3', title: 'Early Pregnancy Problems', qs: 93, file: 'Medixella_Obstetrics_Set3_Early_Pregnancy_OnePage_Sheets.pdf' },
+  { id: 'ob4', title: 'APH, Preterm Labour & Hypertension', qs: 68, file: 'Medixella_Obstetrics_Set4_APH_Preterm_Hypertension_OnePage_Sheets.pdf' },
+  { id: 'ob5', title: 'Medical Disorders & Diabetes in Pregnancy', qs: 70, file: 'Medixella_Obstetrics_Set5_Medical_Disorders_Diabetes_OnePage_Sheets.pdf' },
+  { id: 'ob6', title: 'Infections in Pregnancy', qs: 50, file: 'Medixella_Obstetrics_Set6_Infections_OnePage_Sheets.pdf' },
+  { id: 'ob7', title: 'Normal Labour, Induction & Monitoring', qs: 76, file: 'Medixella_Obstetrics_Set7_Normal_Labour_Induction_OnePage_Sheets.pdf' },
+  { id: 'ob8', title: 'Abnormal Labour & Operative Delivery', qs: 67, file: 'Medixella_Obstetrics_Set8_Abnormal_Labour_Operative_OnePage_Sheets.pdf' },
+  { id: 'ob9', title: 'PPH, Emergencies & Puerperium', qs: 75, file: 'Medixella_Obstetrics_Set9_PPH_Emergencies_Puerperium_OnePage_Sheets.pdf' }
+];
+const SRC_GYN = [
+  { id: 'gy3', title: 'Contraception, Subfertility & PCOS', qs: 86, file: 'Medixella_Gynaecology_Set3_Contraception_Subfertility_PCOS_OnePage_Sheets.pdf' },
+  { id: 'gy4', title: 'Menopause, Infection & Prolapse', qs: 79, file: 'Medixella_Gynaecology_Set4_Menopause_Infection_Prolapse_OnePage_Sheets.pdf' },
+  { id: 'gy5', title: 'Fibroids, Endometriosis & Ovarian Tumours', qs: 78, file: 'Medixella_Gynaecology_Set5_Fibroids_Endometriosis_Ovarian_OnePage_Sheets.pdf' },
+  { id: 'gy6', title: 'Cervix, Uterine & Vulval Cancer', qs: 58, file: 'Medixella_Gynaecology_Set6_Cervix_Uterine_Vulval_Cancer_OnePage_Sheets.pdf' },
+  { id: 'gy7', title: 'Gynaecological Surgery & Procedures', qs: 28, file: 'Medixella_Gynaecology_Set7_Surgery_Procedures_OnePage_Sheets.pdf' }
+];
+const SRC_ALL = SRC_PDFS.concat(SRC_PEDS, SRC_SURG, SRC_OBS, SRC_GYN);
 const ANKI_DECKS = [
   { id: 'fcendo', title: 'Endocrinology', file: 'Medixella_HighYield_Endocrinology.apkg', mb: '11 MB' },
   { id: 'fcgit', title: 'Gastroenterology', file: 'Medixella_HighYield_Gastroenterology.apkg', mb: '26 MB' },
@@ -1133,7 +1151,7 @@ async function mxqPdfRead(id) {
   const m = SRC_ALL.find(x => x.id === id), bl = mxqPdfBlob(id); if (!m || !bl) { mxqToast('Log in with your account to open this PDF'); return; }
   const url = URL.createObjectURL(bl);
   const ov = document.createElement('div'); ov.id = 'pdfOv'; ov.className = 'pdf-ov';
-  ov.innerHTML = `<div class="pdf-bar"><button class="pdf-x" id="pdfClose">&#8592; Back</button><span class="pdf-t">${m.grp === 'med' ? 'Irfan Masood based &ndash; ' : (/^su\d/.test(m.id) ? 'Surgery &ndash; ' : 'Paediatrics &ndash; ')}${escapeHtml(m.title)}</span><button class="pdf-x" id="pdfFull">Open full screen</button><a class="pdf-x" href="https://medixella.github.io/qbank/" target="_blank" rel="noopener" style="text-decoration:none;margin-left:6px">Website</a></div><iframe class="pdf-fr" src="${url}" title="${escapeHtml(m.title)}"></iframe>`;
+  ov.innerHTML = `<div class="pdf-bar"><button class="pdf-x" id="pdfClose">&#8592; Back</button><span class="pdf-t">${m.grp === 'med' ? 'Irfan Masood based &ndash; ' : (/^su\d/.test(m.id) ? 'Surgery &ndash; ' : /^ob\d/.test(m.id) ? 'Obstetrics &ndash; ' : /^gy\d/.test(m.id) ? 'Gynaecology &ndash; ' : 'Paediatrics &ndash; ')}${escapeHtml(m.title)}</span><button class="pdf-x" id="pdfFull">Open full screen</button><a class="pdf-x" href="https://medixella.github.io/qbank/" target="_blank" rel="noopener" style="text-decoration:none;margin-left:6px">Website</a></div><iframe class="pdf-fr" src="${url}" title="${escapeHtml(m.title)}"></iframe>`;
   document.body.appendChild(ov);
   const close = () => { ov.remove(); URL.revokeObjectURL(url); };
   ov.querySelector('#pdfClose').addEventListener('click', close);
@@ -1217,12 +1235,16 @@ function studyHTML() {
 function sourcesHTML() {
   const g = homeGroup, parts = g.split(':');
   const back = `<button class="link-btn" id="grpBack" style="font-size:15px">&#8592; ${parts.length === 1 ? 'Decks' : 'Back'}</button>`;
-  const names = parts[1] === 'paeds' ? ['Rapid Revision Sheets', 'Paediatrics'] : parts[1] === 'surgery' ? ['Rapid Revision Sheets', 'Surgery'] : ['Rapid Revision Sheets', 'Medicine', 'One page sheet summaries'];
+  const names = parts[1] === 'paeds' ? ['Rapid Revision Sheets', 'Paediatrics'] : parts[1] === 'surgery' ? ['Rapid Revision Sheets', 'Surgery'] : parts[1] === 'obs' ? ['Rapid Revision Sheets', 'Obstetrics'] : parts[1] === 'gyn' ? ['Rapid Revision Sheets', 'Gynaecology'] : ['Rapid Revision Sheets', 'Medicine', 'One page sheet summaries'];
   const crumb = names.slice(0, parts.length).join(' &rsaquo; ');
   let h = `<div class="section" style="display:flex;align-items:center;gap:10px">${back}<div class="section-title" style="margin:0">${crumb}</div></div>`;
   const card = (p, sub) => `<div class="pdf-card"><div class="pdf-ic">PDF</div><div class="pdf-tx"><h3>${p.grp === 'med' ? 'Irfan Masood based &ndash; ' : ''}${escapeHtml(p.title)}</h3><p>${sub}</p></div><div class="pdf-btns"><button class="pdf-b read" data-pdf-read="${p.id}">Read online</button><button class="pdf-b dl" data-pdf-dl="${p.id}">Download PDF</button></div></div>`;
   if (parts.length === 1) {
-    h += `<div class="deck-list"><button class="deck-card med" data-group="sources:medicine"><div class="deck-ic">&#9877;</div><div class="deck-tx"><h3>Medicine</h3><p>Rapid revision sheets for final-year Medicine</p><span>${SRC_PDFS.length} PDFs</span></div><div class="deck-go">&#8250;</div></button><button class="deck-card extra" data-group="sources:paeds"><div class="deck-ic">&#128118;</div><div class="deck-tx"><h3>Paediatrics</h3><p>Rapid revision sheets for final-year Paediatrics</p><span>${SRC_PEDS.length} PDFs</span></div><div class="deck-go">&#8250;</div></button><button class="deck-card extra" data-group="sources:surgery"><div class="deck-ic">&#129658;</div><div class="deck-tx"><h3>Surgery</h3><p>Rapid revision sheets for final-year Surgery</p><span>${SRC_SURG.length} PDFs</span></div><div class="deck-go">&#8250;</div></button></div>`;
+    h += `<div class="deck-list"><button class="deck-card med" data-group="sources:medicine"><div class="deck-ic">&#9877;</div><div class="deck-tx"><h3>Medicine</h3><p>Rapid revision sheets for final-year Medicine</p><span>${SRC_PDFS.length} PDFs</span></div><div class="deck-go">&#8250;</div></button><button class="deck-card extra" data-group="sources:paeds"><div class="deck-ic">&#128118;</div><div class="deck-tx"><h3>Paediatrics</h3><p>Rapid revision sheets for final-year Paediatrics</p><span>${SRC_PEDS.length} PDFs</span></div><div class="deck-go">&#8250;</div></button><button class="deck-card extra" data-group="sources:surgery"><div class="deck-ic">&#129658;</div><div class="deck-tx"><h3>Surgery</h3><p>Rapid revision sheets for final-year Surgery</p><span>${SRC_SURG.length} PDFs</span></div><div class="deck-go">&#8250;</div></button><button class="deck-card extra" data-group="sources:obs"><div class="deck-ic">&#129328;</div><div class="deck-tx"><h3>Obstetrics</h3><p>Rapid revision sheets for final-year Obstetrics</p><span>${SRC_OBS.length} PDFs</span></div><div class="deck-go">&#8250;</div></button><button class="deck-card extra" data-group="sources:gyn"><div class="deck-ic">&#127805;</div><div class="deck-tx"><h3>Gynaecology</h3><p>Rapid revision sheets for final-year Gynaecology</p><span>${SRC_GYN.length} PDFs</span></div><div class="deck-go">&#8250;</div></button></div>`;
+  } else if (parts[1] === 'obs') {
+    h += `<div class="pdf-list">` + SRC_OBS.map(p => card(p, 'One page sheets &middot; Obstetrics &middot; ' + p.qs + ' past-paper questions')).join('') + `</div>`;
+  } else if (parts[1] === 'gyn') {
+    h += `<div class="pdf-list">` + SRC_GYN.map(p => card(p, 'One page sheets &middot; Gynaecology &middot; ' + p.qs + ' past-paper questions')).join('') + `</div>`;
   } else if (parts[1] === 'surgery') {
     h += `<div class="pdf-list">` + SRC_SURG.map(p => card(p, 'One page sheets &middot; Surgery &middot; ' + p.qs + ' past-paper questions')).join('') + `</div>`;
   } else if (parts[1] === 'paeds') {
