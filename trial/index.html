@@ -1072,6 +1072,23 @@ const ANKI_DECKS = [
   { id: 'fcresp', title: 'Respiratory', file: 'Medixella_HighYield_Respiratory.apkg', mb: '4.6 MB' },
   { id: 'fcrheum', title: 'Rheumatology', file: 'Medixella_HighYield_Rheumatology.apkg', mb: '4.3 MB' }
 ];
+const ANKI_SURG = [
+  { id: 'fcs1', title: 'Principles & Perioperative', file: 'Medixella_HighYield_Surgery_01_Principles_Perioperative.apkg', mb: '7.1 MB' },
+  { id: 'fcs2', title: 'Tropics, Paediatric & Plastic', file: 'Medixella_HighYield_Surgery_02_Tropics_Paediatric_Plastic.apkg', mb: '4.9 MB' },
+  { id: 'fcs3', title: 'Orthopaedics, Neurosurgery & Burns', file: 'Medixella_HighYield_Surgery_03_Orthopaedics_Neurosurgery_Burns.apkg', mb: '5.2 MB' },
+  { id: 'fcs4', title: 'Trauma, Skin & Neck', file: 'Medixella_HighYield_Surgery_04_Trauma_Skin_Neck.apkg', mb: '5.8 MB' },
+  { id: 'fcs5', title: 'Thyroid & Breast', file: 'Medixella_HighYield_Surgery_05_Thyroid_Breast.apkg', mb: '5.8 MB' },
+  { id: 'fcs6', title: 'Vascular & Peritoneum', file: 'Medixella_HighYield_Surgery_06_Vascular_Peritoneum.apkg', mb: '5.9 MB' },
+  { id: 'fcs7', title: 'Hernia & Oesophagus', file: 'Medixella_HighYield_Surgery_07_Hernia_Oesophagus.apkg', mb: '4.5 MB' },
+  { id: 'fcs8', title: 'Stomach & Obstruction', file: 'Medixella_HighYield_Surgery_08_Stomach_Obstruction.apkg', mb: '4.9 MB' },
+  { id: 'fcs9', title: 'Liver & Biliary', file: 'Medixella_HighYield_Surgery_09_Liver_Biliary.apkg', mb: '4.5 MB' },
+  { id: 'fcs10', title: 'Pancreas, Appendix & Rectum', file: 'Medixella_HighYield_Surgery_10_Pancreas_Appendix_Rectum.apkg', mb: '4.3 MB' },
+  { id: 'fcs11', title: 'Intestines & Anus', file: 'Medixella_HighYield_Surgery_11_Intestines_Anus.apkg', mb: '6.1 MB' },
+  { id: 'fcs12', title: 'Kidney & Ureter', file: 'Medixella_HighYield_Surgery_12_Kidney_Ureter.apkg', mb: '4.5 MB' },
+  { id: 'fcs13', title: 'Bladder, Prostate & Urethra', file: 'Medixella_HighYield_Surgery_13_Bladder_Prostate_Urethra.apkg', mb: '5.7 MB' },
+  { id: 'fcs14', title: 'Testis & Scrotum', file: 'Medixella_HighYield_Surgery_14_Testis_Scrotum.apkg', mb: '2.6 MB' }
+];
+const ANKI_ALL = ANKI_DECKS.concat(ANKI_SURG);
 function accStateMsg(st, what) {
   const m = { auth: 'Please log in again', pending: 'Your account is waiting for activation. Message us on WhatsApp', expired: 'Your access has ended. Message us on WhatsApp to renew', stopped: 'Your access is paused. Message us on WhatsApp', blocked: 'Your access is paused. Message us on WhatsApp', device_limit: 'This device is not one of your 2 devices. Log in again on it from the account screen', swap_wait: 'Your device swap is still waiting. Try again later' };
   return m[st] || ('Could not open ' + what + ' right now. Check your internet and try again');
@@ -1090,7 +1107,7 @@ async function mxqLegPdf(id) {
   try { mxqToast('Opening PDF…'); const raw = await mxqLegPiece(id); if (raw) { window.__PDFR__ = window.__PDFR__ || {}; window.__PDFR__[id] = raw; } } catch (e) {}
 }
 async function mxqAnkiDownload(id) {
-  const m = ANKI_DECKS.find(x => x.id === id); if (!m) return;
+  const m = ANKI_ALL.find(x => x.id === id); if (!m) return;
   if (TRIAL) { if (typeof trLockedModal === 'function') trLockedModal('Anki flashcards'); return; }
   if (!(typeof MXQ_ACCT !== 'undefined' && MXQ_ACCT) && !window.__LKEY__) { mxqToast('Log in to download the Anki decks'); return; }
   if (!(typeof MXQ_ACCT !== 'undefined' && MXQ_ACCT)) {   // older activation-code users: the deck is an encrypted file opened with their own key
@@ -1121,14 +1138,15 @@ async function mxqAnkiDownload(id) {
 function flashcardsHTML() {
   const parts = homeGroup.split(':');
   const back = `<button class="link-btn" id="grpBack" style="font-size:15px">&#8592; ${parts.length === 1 ? 'Decks' : 'Back'}</button>`;
-  const crumb = ['Flashcards', 'Medicine'].slice(0, parts.length).join(' &rsaquo; ');
+  const fcSurg = parts[1] === 'surgery', fcList = fcSurg ? ANKI_SURG : ANKI_DECKS, fcName = fcSurg ? 'Surgery' : 'Medicine';
+  const crumb = ['Flashcards', fcName].slice(0, parts.length).join(' &rsaquo; ');
   let h = `<div class="section" style="display:flex;align-items:center;gap:10px">${back}<div class="section-title" style="margin:0">${crumb}</div></div>`;
   if (parts.length === 1) {
-    h += `<div class="deck-list"><button class="deck-card med" data-group="flashcards:medicine"><div class="deck-ic">&#9877;</div><div class="deck-tx"><h3>Medicine</h3><p>Anki flashcards for final-year Medicine</p><span>${ANKI_DECKS.length} decks</span></div><div class="deck-go">&#8250;</div></button></div>`;
+    h += `<div class="deck-list"><button class="deck-card med" data-group="flashcards:medicine"><div class="deck-ic">&#9877;</div><div class="deck-tx"><h3>Medicine</h3><p>Anki flashcards for final-year Medicine</p><span>${ANKI_DECKS.length} decks</span></div><div class="deck-go">&#8250;</div></button><button class="deck-card extra" data-group="flashcards:surgery"><div class="deck-ic">&#129658;</div><div class="deck-tx"><h3>Surgery</h3><p>Anki flashcards for final-year Surgery</p><span>${ANKI_SURG.length} decks</span></div><div class="deck-go">&#8250;</div></button></div>`;
   } else {
     const ok = !TRIAL && ((typeof MXQ_ACCT !== 'undefined' && MXQ_ACCT) || !!window.__LKEY__);
-    h += `<div style="margin:6px 16px 18px;padding:20px 18px;border-radius:20px;text-align:center;background:linear-gradient(135deg,#e8f6f1,#f3f9ff);border:1px solid #b5ddd0;box-shadow:0 6px 20px rgba(18,110,100,.10)"><img src="${ANKI_LOGO}" alt="Anki" style="width:46px;height:46px;object-fit:contain"><div style="font-weight:800;font-size:17px;color:#0b3b34;margin:6px 0 8px">Anki Flashcards &middot; Final Year Medicine</div><div style="font-size:14px;line-height:1.55;color:#24534b">These are Anki flashcards made for the final year Medicine subject, <b>based on LUMHS past papers</b>.<br>Download them, add them to the Anki app and start studying.</div>${ok ? '<div style="margin-top:12px;display:inline-block;padding:6px 14px;border-radius:50px;background:#fff;border:1px solid #b5ddd0;font-size:12.5px;color:#24534b">&#128246; Bigger decks are 10&ndash;26 MB, so download on Wi-Fi</div>' : ''}</div>`;
-    h += `<div class="pdf-list">` + ANKI_DECKS.map(p => `<div class="pdf-card"><div class="deck-ic lg" style="width:48px;height:48px;margin:0"><img src="${ANKI_LOGO}" alt="Anki" style="width:30px;height:30px;object-fit:contain"></div><div class="pdf-tx"><h3>${escapeHtml(p.title)}</h3><p>Anki deck (.apkg) &middot; ${p.mb}</p></div><div class="pdf-btns">${ok ? `<button class="pdf-b read" data-anki-dl="${p.id}">Download deck</button>` : `<button class="pdf-b dl" data-anki-lock="1">&#128274; Get access</button>`}</div></div>`).join('') + `</div>`;
+    h += `<div style="margin:6px 16px 18px;padding:20px 18px;border-radius:20px;text-align:center;background:linear-gradient(135deg,#e8f6f1,#f3f9ff);border:1px solid #b5ddd0;box-shadow:0 6px 20px rgba(18,110,100,.10)"><img src="${ANKI_LOGO}" alt="Anki" style="width:46px;height:46px;object-fit:contain"><div style="font-weight:800;font-size:17px;color:#0b3b34;margin:6px 0 8px">Anki Flashcards &middot; Final Year ${fcName}</div><div style="font-size:14px;line-height:1.55;color:#24534b">These are Anki flashcards made for the final year ${fcName} subject, <b>based on LUMHS past papers</b>.${fcSurg ? '<br>Every card shows the book page it comes from.' : ''}<br>Download them, add them to the Anki app and start studying.</div>${ok ? `<div style="margin-top:12px;display:inline-block;padding:6px 14px;border-radius:50px;background:#fff;border:1px solid #b5ddd0;font-size:12.5px;color:#24534b">&#128246; ${fcSurg ? 'Decks are 3&ndash;7 MB' : 'Bigger decks are 10&ndash;26 MB'}, so download on Wi-Fi</div>` : ''}</div>`;
+    h += `<div class="pdf-list">` + fcList.map(p => `<div class="pdf-card"><div class="deck-ic lg" style="width:48px;height:48px;margin:0"><img src="${ANKI_LOGO}" alt="Anki" style="width:30px;height:30px;object-fit:contain"></div><div class="pdf-tx"><h3>${escapeHtml(p.title)}</h3><p>Anki deck (.apkg) &middot; ${p.mb}</p></div><div class="pdf-btns">${ok ? `<button class="pdf-b read" data-anki-dl="${p.id}">Download deck</button>` : `<button class="pdf-b dl" data-anki-lock="1">&#128274; Get access</button>`}</div></div>`).join('') + `</div>`;
   }
   return h;
 }
