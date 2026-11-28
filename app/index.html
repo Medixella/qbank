@@ -1092,6 +1092,11 @@ const ANKI_SURG = [
   { id: 'fcs14', title: 'Testis & Scrotum', file: 'Medixella_HighYield_Surgery_14_Testis_Scrotum.apkg', mb: '2.6 MB' }
 ];
 const ANKI_ALL = ANKI_DECKS.concat(ANKI_SURG);
+const ANKI_PACKS = {
+  medicine:{ id: 'fcmed', title: 'Whole Medicine deck', file: 'Medixella_HighYield_Medicine_ALL.apkg', mb: '70 MB', cards: 665, decks: 7, all: true },
+  surgery:{ id: 'fcsurg', title: 'Whole Surgery deck', file: 'Medixella_HighYield_Surgery_ALL.apkg', mb: '61 MB', cards: 832, decks: 14, all: true }
+};
+ANKI_ALL.push(ANKI_PACKS.medicine, ANKI_PACKS.surgery);
 function accStateMsg(st, what) {
   const m = { auth: 'Please log in again', pending: 'Your account is waiting for activation. Message us on WhatsApp', expired: 'Your access has ended. Message us on WhatsApp to renew', stopped: 'Your access is paused. Message us on WhatsApp', blocked: 'Your access is paused. Message us on WhatsApp', device_limit: 'This device is not one of your 2 devices. Log in again on it from the account screen', swap_wait: 'Your device swap is still waiting. Try again later' };
   return m[st] || ('Could not open ' + what + ' right now. Check your internet and try again');
@@ -1113,6 +1118,7 @@ async function mxqAnkiDownload(id) {
   const m = ANKI_ALL.find(x => x.id === id); if (!m) return;
   if (TRIAL) { if (typeof trLockedModal === 'function') trLockedModal('Anki flashcards'); return; }
   if (!(typeof MXQ_ACCT !== 'undefined' && MXQ_ACCT) && !window.__LKEY__) { mxqToast('Log in to download the Anki decks'); return; }
+  if (m.all && !(typeof MXQ_ACCT !== 'undefined' && MXQ_ACCT)) { mxqToast('Download the section decks below, or log in with your account for the whole deck'); return; }
   if (!(typeof MXQ_ACCT !== 'undefined' && MXQ_ACCT)) {   // older activation-code users: the deck is an encrypted file opened with their own key
     if (!navigator.onLine) { mxqToast('Connect to the internet to download this deck'); return; }
     try {
@@ -1149,6 +1155,8 @@ function flashcardsHTML() {
   } else {
     const ok = !TRIAL && ((typeof MXQ_ACCT !== 'undefined' && MXQ_ACCT) || !!window.__LKEY__);
     h += `<div style="margin:6px 16px 18px;padding:20px 18px;border-radius:20px;text-align:center;background:linear-gradient(135deg,#e8f6f1,#f3f9ff);border:1px solid #b5ddd0;box-shadow:0 6px 20px rgba(18,110,100,.10)"><img src="${ANKI_LOGO}" alt="Anki" style="width:46px;height:46px;object-fit:contain"><div style="font-weight:800;font-size:17px;color:#0b3b34;margin:6px 0 8px">Anki Flashcards &middot; Final Year ${fcName}</div><div style="font-size:14px;line-height:1.55;color:#24534b">These are Anki flashcards made for the final year ${fcName} subject, <b>based on LUMHS past papers</b>.${fcSurg ? '<br>Every card shows the book page it comes from.' : ''}<br>Download them, add them to the Anki app and start studying.</div>${ok ? `<div style="margin-top:12px;display:inline-block;padding:6px 14px;border-radius:50px;background:#fff;border:1px solid #b5ddd0;font-size:12.5px;color:#24534b">&#128246; ${fcSurg ? 'Decks are 3&ndash;7 MB' : 'Bigger decks are 10&ndash;26 MB'}, so download on Wi-Fi</div>` : ''}</div>`;
+    const fcPack = ANKI_PACKS[fcSurg ? 'surgery' : 'medicine'];
+    h += `<div class="fc-all" style="margin:0 16px 8px;padding:18px;border-radius:20px;background:linear-gradient(135deg,#0f6e63,#1b8f80);color:#fff;box-shadow:0 8px 22px rgba(15,110,99,.28)"><div style="font-size:12px;letter-spacing:.08em;font-weight:700;opacity:.85">ALL IN ONE FILE</div><div style="font-size:19px;font-weight:800;margin:4px 0 4px">Download the whole ${fcName} deck</div><div style="font-size:13.5px;line-height:1.5;opacity:.92;margin-bottom:12px">${fcPack.decks} decks &middot; ${fcPack.cards} cards &middot; ${fcPack.mb}. One download, one import into Anki. Use Wi-Fi.</div>${ok ? `<button class="pdf-b read" data-anki-dl="${fcPack.id}" style="width:100%;background:#fff;color:#0b3b34;font-weight:800">Download whole ${fcName} deck</button>` : `<button class="pdf-b dl" data-anki-lock="1" style="width:100%">&#128274; Get access</button>`}</div><div style="margin:18px 18px 8px;font-weight:800;font-size:15px;color:#0b3b34">Or download section by section</div>`;
     h += `<div class="pdf-list">` + fcList.map(p => `<div class="pdf-card"><div class="deck-ic lg" style="width:48px;height:48px;margin:0"><img src="${ANKI_LOGO}" alt="Anki" style="width:30px;height:30px;object-fit:contain"></div><div class="pdf-tx"><h3>${escapeHtml(p.title)}</h3><p>Anki deck (.apkg) &middot; ${p.mb}</p></div><div class="pdf-btns">${ok ? `<button class="pdf-b read" data-anki-dl="${p.id}">Download deck</button>` : `<button class="pdf-b dl" data-anki-lock="1">&#128274; Get access</button>`}</div></div>`).join('') + `</div>`;
   }
   return h;
