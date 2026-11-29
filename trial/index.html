@@ -2400,9 +2400,10 @@ async function accQcStart() {
 let ACC_PF = { run: false, total: 0, done: 0, fail: '' };
 function accPfCount() { const st = QBANK.filter(q => q.stub && !accTryCache(q)).length; return { left: st, total: QBANK.length }; }
 // ---- Daily limit = questions the student actually ANSWERS today (opening / saving questions does not count) ----
-let ANS_LIM = parseInt(lsGet('anslim') || '750', 10) || 750;
+const ANS_MIN = 1500;   // daily answer limit is 1,500 for everyone (the server may report an older, lower number)
+let ANS_LIM = Math.max(ANS_MIN, parseInt(lsGet('anslim') || '0', 10) || 0);
 window.__ansN = 0;
-function ansSetLim(v) { v = parseInt(v, 10); if (v >= 100 && v !== ANS_LIM) { ANS_LIM = v; lsSet('anslim', String(v)); } }
+function ansSetLim(v) { v = Math.max(ANS_MIN, parseInt(v, 10) || 0); if (v !== ANS_LIM) { ANS_LIM = v; lsSet('anslim', String(v)); } }
 function ansTodayOf(stats) { const e = mxDaily(stats)[mxDayKey()]; return e ? e.n : 0; }
 function ansPending() { if (!session || !session.answers) return 0; let n = 0; for (const id in session.answers) if (!session.submitted[id] && session.answers[id]) n++; return n; }
 function ansReached(extra) { return !TRIAL && (window.__ansN + ansPending() + (extra || 0)) >= ANS_LIM; }
@@ -4726,6 +4727,7 @@ const NEWS = [
   { id: 'n45', kind: 'content', date: '28 Nov 2026', title: 'Surgery rapid revision sheets', body: 'Rapid Revision Sheets now has a Surgery sub-deck with 17 one-page sheet PDFs covering every Final Year Surgery topic, from Principles of Surgery to Testis and Transplantation. Read online or download.' },
   { id: 'n46', kind: 'content', date: '28 Nov 2026', title: 'Obstetrics and Gynaecology rapid revision sheets', body: 'Rapid Revision Sheets now also has Obstetrics (9 PDFs) and Gynaecology (7 PDFs). Each sheet is built from LUMHS past papers and shows the exam-favourite facts. Open Rapid Revision Sheets to read or download them.' },
   { id: 'n47', kind: 'study', date: '28 Nov 2026', title: 'Surgery Anki flashcards + whole-deck download', body: 'Open Flashcards, then Surgery, to download 14 high-yield Anki decks (832 cards); every card shows the book page it comes from. New: at the top of both Medicine and Surgery you can now download the whole deck in one go, or pick section by section below.' },
+  { id: 'n48', kind: 'study', date: '29 Nov 2026', title: 'Daily limit is now 1,500 questions', body: 'You can now answer up to 1,500 new questions a day. In Settings, your own daily goal can be set anywhere from 1 to 1,500.' },
 ];
 function newsSeen() { try { return JSON.parse(lsGet('newsSeen') || 'null'); } catch (e) { return null; } }
 function newsMark() { try { lsSet('newsSeen', JSON.stringify(NEWS.map(n => n.id))); } catch (e) {} }
@@ -5098,7 +5100,7 @@ function settingsHTML() {
       <label class="mi-f"><span>University / college (optional)</span><input id="miUni" maxlength="60" value="${escapeHtml(lsGet('uni') || '')}" placeholder="Your university"></label>
       <label class="mi-f"><span>Year / class (optional)</span><input id="miYear" maxlength="30" value="${escapeHtml(lsGet('year') || '')}" placeholder="e.g. Final year MBBS"></label>
       <div class="mi-f"><span>Exam date</span><button class="mi-date" id="miExam">&#128197; ${exTxt}</button></div>
-      <div class="mi-f"><span>Daily goal (questions)</span><div class="mi-goals">${[10, 20, 30, 50].map(g => `<button class="mi-g ${g === goal ? 'on' : ''}" data-mi-goal="${g}">${g}</button>`).join('')}</div><div class="mi-goal-custom"><input id="miGoalIn" type="number" inputmode="numeric" min="1" max="750" placeholder="Your own goal" value="${[10, 20, 30, 50].includes(goal) ? '' : goal}" aria-label="Custom daily goal"><small>1 to 750 questions</small></div></div>
+      <div class="mi-f"><span>Daily goal (questions)</span><div class="mi-goals">${[10, 20, 30, 50].map(g => `<button class="mi-g ${g === goal ? 'on' : ''}" data-mi-goal="${g}">${g}</button>`).join('')}</div><div class="mi-goal-custom"><input id="miGoalIn" type="number" inputmode="numeric" min="1" max="1500" placeholder="Your own goal" value="${[10, 20, 30, 50].includes(goal) ? '' : goal}" aria-label="Custom daily goal"><small>1 to 1500 questions</small></div></div>
       <button class="mi-save" id="miSave">Save changes</button>
       <div class="mxs-sub" style="margin:8px 0 0">Only your name (and score) is visible to others on the Leaderboard. University and year stay on this device.</div></div>
     </div></div>
@@ -5136,7 +5138,7 @@ function attachSettingsEvents() {
   document.getElementById('miExam').addEventListener('click', () => mxCal({ value: lsGet('exam') || '', title: 'Your exam date', onSave: v => { lsSet('exam', v); render(); }, onClear: () => { lsSet('exam', ''); render(); } }));
   document.querySelectorAll('[data-mi-goal]').forEach(b => b.addEventListener('click', () => { lsSet('goal', b.getAttribute('data-mi-goal')); document.querySelectorAll('[data-mi-goal]').forEach(x => x.classList.toggle('on', x === b)); const gi = document.getElementById('miGoalIn'); if (gi) gi.value = ''; }));
   const _gi = document.getElementById('miGoalIn');
-  if (_gi) _gi.addEventListener('change', () => { let v = parseInt(_gi.value, 10); if (!(v >= 1)) { _gi.value = ''; return; } if (v > 750) v = 750; _gi.value = v; lsSet('goal', String(v)); document.querySelectorAll('[data-mi-goal]').forEach(x => x.classList.toggle('on', parseInt(x.getAttribute('data-mi-goal'), 10) === v)); });
+  if (_gi) _gi.addEventListener('change', () => { let v = parseInt(_gi.value, 10); if (!(v >= 1)) { _gi.value = ''; return; } if (v > 1500) v = 1500; _gi.value = v; lsSet('goal', String(v)); document.querySelectorAll('[data-mi-goal]').forEach(x => x.classList.toggle('on', parseInt(x.getAttribute('data-mi-goal'), 10) === v)); });
   document.getElementById('mxsAwake').addEventListener('change', e => { MXS.awake = e.target.checked; mxsSave(); mxsApply(); });
   document.getElementById('mxsReset').addEventListener('click', () => { MXS = { theme: 'auto', warm: 0, dim: 0, awake: false, fs: 'S', bold: false }; mxsSave(); mxsApply(); render(); });
 }
