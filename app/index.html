@@ -682,6 +682,19 @@ html[data-theme=dark] body{background:#0b1620;color:var(--ink)}
 .sp-n span{color:#1fb5a3}
 @keyframes spIn{from{opacity:0;transform:translateY(8px) scale(.92)}to{opacity:1;transform:none}}
 .lock-ig{background:linear-gradient(45deg,#f09433,#dc2743 55%,#bc1888);color:#fff;border:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}.lock-wa{background:#0f7d43;color:#fff;border:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+
+.lb2-av{overflow:hidden}.pic-i{width:100%;height:100%;object-fit:cover;display:block}.lb2-av svg{display:block}
+.mxw-av{width:54px;height:54px;border-radius:50%;overflow:hidden;flex:none;border:2px solid #14b8a6;background:linear-gradient(135deg,#12a594,#3cc4b0);color:#fff;font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 12px rgba(15,42,63,.2)}
+.mx-welcome .mxw-t{flex:1;min-width:0}.mx-welcome{justify-content:flex-start}
+.pic-hero{display:flex;flex-direction:column;align-items:center;margin:4px 0 14px}.pic-big{position:relative;width:120px;height:120px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 3px #14b8a6,0 8px 20px rgba(15,42,63,.25);background:linear-gradient(135deg,#12a594,#3cc4b0);color:#fff;font-weight:800;font-size:40px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.pic-big .pi{width:100%;height:100%;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}.pic-cam{position:absolute;right:-2px;bottom:-2px;width:38px;height:38px;border-radius:50%;background:#14b8a6;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:17px}
+.pic-nm{font-weight:800;font-size:19px;margin-top:12px;color:var(--ink)}.pic-sub{font-size:13px;color:var(--ink-soft);margin-top:2px}.pic-btns{display:flex;gap:10px;width:100%;margin-top:14px}.pic-btns button{flex:1;padding:12px;border-radius:14px;border:0;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer}.pic-b1{background:#0F2A3F;color:#fff}.pic-b2{background:#e6f5f3;color:#0b7a6e}
+.pic-sheet{position:fixed;inset:0;z-index:9500;display:flex;align-items:flex-end;justify-content:center}.pic-dim{position:absolute;inset:0;background:rgba(6,20,30,.55)}
+.pic-box{position:relative;width:100%;max-width:520px;background:var(--card,#fff);color:var(--ink,#0F2A3F);border-radius:26px 26px 0 0;padding:14px 18px calc(22px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.25);max-height:92vh;overflow:auto}
+.pic-grab{width:44px;height:5px;background:#cfd8de;border-radius:9px;margin:0 auto 12px}.pic-h{font-weight:800;font-size:18px}.pic-s{font-size:13px;color:var(--ink-soft);margin-top:2px}
+.pic-opt{display:flex;align-items:center;gap:14px;padding:13px;border-radius:16px;background:rgba(127,150,170,.12);margin-top:10px;font-weight:700;cursor:pointer}.pic-ic{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:21px}
+.pic-h2{font-weight:700;margin:16px 0 8px}.pic-av{display:flex;gap:10px;flex-wrap:wrap}.pic-a{width:54px;height:54px;border-radius:50%;overflow:hidden;padding:0;border:0;background:none;cursor:pointer}.pic-a.on{box-shadow:0 0 0 3px #14b8a6}
+.pic-err{color:#c0392b;font-size:13px;margin-top:10px;min-height:0}.pic-note{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:12px}
 </style>
 <style id="mx-v6">
 /* ---- Home header (brand colours, faded) + welcome bar ---- */
@@ -1622,13 +1635,14 @@ async function lbSync(force) {
     if (!w || w.week !== wk) { w = { week: wk, base: parseInt(lsGet('lb:last') || String(best), 10) }; lsSet('lb:wk', JSON.stringify(w)); }
     const name = (mxqName() || lsGet('lb:name') || 'Student').slice(0, 24);
     // The leaderboard is all-time only: one write per upload, and only when the score or name changed (plus one refresh every 6 hours).
-    const sig = [best, name, ac].join('|');
+    const psig = (lsGet('picS') || '').length + ':' + (lsGet('picS') || '').slice(-20), sig = [best, name, ac, psig].join('|');
     if (lsGet('lb:sig') === sig && Date.now() - parseInt(lsGet('lb:sigt') || '0', 10) < 6 * 3600 * 1000) { lbLast = Date.now(); lbBusy = false; return; }
     let dayFail = false;
     const H = { 'content-type': 'application/json', 'Authorization': 'Bearer ' + a.id };
     const now = Date.now();
     let r = await lbFetch(FS + '/leaderboard/' + a.uid + '?key=' + FB.key, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: Object.assign({ name: { stringValue: name }, points: lbInt(best), answered: lbInt(p.answered), correct: lbInt(p.correct), updated: lbInt(now) }, acf) }) });
     if (!r.ok) throw new Error('write ' + r.status);
+    try { const ps = myPic(true), pk = ps ? ps.length + ':' + ps.slice(-20) : 'none'; if (lsGet('lb:pics') !== pk) { const pr = await lbFetch(FS + '/leaderboard/' + a.uid + '?key=' + FB.key + '&updateMask.fieldPaths=pic', { method: 'PATCH', headers: H, body: JSON.stringify({ fields: { pic: { stringValue: ps } } }) }); if (pr.ok) lsSet('lb:pics', pk); } } catch (ep) {}
     lsSet('lb:sig', sig); lsSet('lb:sigt', String(Date.now()));
     lsSet('lb:last', String(best)); lbLast = Date.now(); lb401 = false; lbState.err = ''; lbState.syncFail = ''; try { lsSet('lb:syncfail', ''); } catch (e4) {}
   } catch (e) {
@@ -1646,7 +1660,7 @@ setInterval(() => { try { if (!document.hidden && currentScreen === 'leaders' &&
 async function lbQuery(parent, coll, n) {
   const r = await lbFetch(FS + parent + ':runQuery?key=' + FB.key, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], orderBy: [{ field: { fieldPath: 'points' }, direction: 'DESCENDING' }], limit: n } }) });
   const j = await r.json(); if (!r.ok) { const e = new Error('query ' + r.status); throw e; }
-  return j.filter(x => x.document).map(x => { const f = x.document.fields || {}, id = x.document.name.split('/').pop(); const g = k => f[k] ? (f[k].integerValue !== undefined ? parseInt(f[k].integerValue, 10) : f[k].stringValue) : 0; return { uid: id, name: g('name') || 'Student', points: g('points'), answered: g('answered'), correct: g('correct'), acct: g('acct') || '' }; }).filter((x, i, arr) => !x.acct || arr.findIndex(y => y.acct === x.acct) === i);
+  return j.filter(x => x.document).map(x => { const f = x.document.fields || {}, id = x.document.name.split('/').pop(); const g = k => f[k] ? (f[k].integerValue !== undefined ? parseInt(f[k].integerValue, 10) : f[k].stringValue) : 0; return { uid: id, name: g('name') || 'Student', points: g('points'), answered: g('answered'), correct: g('correct'), acct: g('acct') || '', pic: (typeof g('pic') === 'string' ? g('pic') : '') }; }).filter((x, i, arr) => !x.acct || arr.findIndex(y => y.acct === x.acct) === i);
 }
 async function lbRankOf(parent, coll, pts) {
   const r = await lbFetch(FS + parent + ':runAggregationQuery?key=' + FB.key, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: coll }], where: { fieldFilter: { field: { fieldPath: 'points' }, op: 'GREATER_THAN', value: { integerValue: String(pts) } } } }, aggregations: [{ alias: 'n', count: {} }] } }) });
@@ -1706,6 +1720,44 @@ function homeMedalFill() {
   const m = mxMedalHTML(); a.innerHTML = m.icon; b.innerHTML = m.line;
 }
 function goLeaders() { lbCacheRead(); currentScreen = 'leaders'; render(); window.scrollTo(0, 0); lbLoad(); }
+
+// ---------- profile picture (camera / gallery / ready-made avatar) ----------
+const PIC_PRESETS = { p1: ['#f6c9a8', '#e0956b', '#3b2a22', '#f7d3b7', '#0F2A3F'], p2: ['#8fd3c8', '#2a9d8f', '#1f1f1f', '#e9bd98', '#ffffff'], p3: ['#b7c4f5', '#6a7fdb', '#5a3a22', '#f2cfb0', '#12a594'], p4: ['#f5b7c4', '#d86a86', '#2b1d17', '#c98f64', '#0F2A3F'], p5: ['#ffe19a', '#e7a93a', '#7a4a1c', '#f7d3b7', '#14b8a6'], p6: ['#c9d6df', '#6b8498', '#222222', '#d8a77c', '#2a9d8f'] };
+function picOK(p) { return typeof p === 'string' && (/^preset:p[1-6]$/.test(p) || (p.length < 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p))); }
+function picSVG(id) { const c = PIC_PRESETS[id] || PIC_PRESETS.p1; return `<svg viewBox="0 0 88 88" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="pg${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs><rect width="88" height="88" fill="url(#pg${id})"/><circle cx="44" cy="34" r="16" fill="${c[2]}"/><circle cx="44" cy="38" r="14" fill="${c[3]}"/><path d="M12 92c2-24 16-34 32-34s30 10 32 34z" fill="${c[4]}"/></svg>`; }
+function picInner(name, pic) { if (picOK(pic)) return pic.indexOf('preset:') === 0 ? picSVG(pic.slice(7)) : `<img class="pic-i" src="${pic}" alt="">`; return escapeHtml(lbInit(name)); }
+function myPic(small) { const p = (small ? lsGet('picS') : lsGet('pic')) || lsGet('pic') || ''; return picOK(p) ? p : ''; }
+async function picFromFile(file) {
+  let bmp = null;
+  if (window.createImageBitmap) { try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = null; } }
+  if (!bmp) bmp = await new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
+  const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight, s = Math.min(w, h), sx = (w - s) / 2, sy = (h - s) / 2;
+  const mk = (n, q) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, sx, sy, s, s, 0, 0, n, n); return c.toDataURL('image/jpeg', q); };
+  return { big: mk(192, 0.82), small: mk(64, 0.72) };
+}
+function picSet(big, small) { lsSet('pic', big); lsSet('picS', small); try { lsSet('lb:sig', ''); } catch (e) {} if (typeof lbSyncSoon === 'function') lbSyncSoon(); if (typeof render === 'function') render(); }
+function picPick() {
+  if (document.getElementById('picSheet')) return;
+  const d = document.createElement('div'); d.id = 'picSheet'; d.className = 'pic-sheet';
+  const cur = lsGet('pic') || '';
+  d.innerHTML = `<div class="pic-dim" data-pic-x="1"></div><div class="pic-box"><div class="pic-grab"></div><div class="pic-h">Profile picture</div><div class="pic-s">Your picture shows beside your name and on the Leaderboard.</div>
+    <label class="pic-opt"><span class="pic-ic" style="background:#e6f5f3">&#128247;</span>Take a photo<input type="file" accept="image/*" capture="user" data-pic-file="1" hidden></label>
+    <label class="pic-opt"><span class="pic-ic" style="background:#e8eefc">&#128444;&#65039;</span>Choose from gallery<input type="file" accept="image/*" data-pic-file="1" hidden></label>
+    <div class="pic-h2">Or pick an avatar</div><div class="pic-av">${['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(k => `<button class="pic-a ${cur === 'preset:' + k ? 'on' : ''}" data-pic-pre="${k}">${picSVG(k)}</button>`).join('')}</div>
+    <div class="pic-err" id="picErr"></div><div class="pic-note">The picture is made small and saved on your account, so it looks the same on both your phones.</div></div>`;
+  document.body.appendChild(d);
+  d.addEventListener('click', async e => {
+    if (e.target.closest('[data-pic-x]')) { d.remove(); return; }
+    const pre = e.target.closest('[data-pic-pre]'); if (pre) { const v = 'preset:' + pre.getAttribute('data-pic-pre'); picSet(v, v); d.remove(); return; }
+  });
+  d.querySelectorAll('[data-pic-file]').forEach(inp => inp.addEventListener('change', async () => {
+    const f = inp.files && inp.files[0]; if (!f) return; const er = document.getElementById('picErr');
+    try { if (!/^image\//.test(f.type)) throw new Error('type'); const r = await picFromFile(f); picSet(r.big, r.small); d.remove(); mxqToast('Profile picture saved'); }
+    catch (e) { if (er) er.textContent = 'That picture could not be used. Please try another one.'; }
+  }));
+}
+function picRemove() { lsSet('pic', ''); lsSet('picS', ''); try { lsSet('lb:sig', ''); } catch (e) {} if (typeof lbSyncSoon === 'function') lbSyncSoon(); render(); }
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-pic-open]')) { e.preventDefault(); picPick(); } else if (e.target.closest && e.target.closest('[data-pic-rm]')) { e.preventDefault(); picRemove(); } });
 function lbInit(n) { const w = (n || '').trim().split(/\s+/).filter(Boolean); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : (w[0] || '').length > 1 ? w[0][1] : '')).toUpperCase(); }
 const LB_MODES = { all: 'All time' };
 function leadersHTML() {
@@ -1721,7 +1773,7 @@ function leadersHTML() {
   if (Object.keys(LB_MODES).length > 1) h += `<div class="lb2-dd"><button class="lb2-ddb" id="lbDD">${svgCal}<b>${LB_MODES[md]}</b><svg class="lb2-chev ${lbState.dd ? 'up' : ''}" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
   if (lbState.dd && Object.keys(LB_MODES).length > 1) h += `<div class="lb2-menu">${Object.keys(LB_MODES).map(k => `<button class="${k === md ? 'on' : ''}" data-lbmode="${k}"><i>${k === md ? '&#10003;' : ''}</i>${LB_MODES[k]}</button>`).join('')}</div>`;
   if (Object.keys(LB_MODES).length > 1) h += `</div>`;
-  h += `<div class="lb2-card lb2-mine"><div class="lb2-cap">&#127919; Your Current Rank</div><div class="lb2-mrow"><div class="lb2-av big">${escapeHtml(lbInit(myName))}</div><div class="lb2-mi"><b>${escapeHtml(myName)}</b><span>Total Score: ${myPts}</span><span>${LB_MODES[md]} / Medixella</span></div><div class="lb2-rk"><strong>${rank ? '#' + rank : '...'}</strong><span>Current Rank</span></div></div></div>`;
+  h += `<div class="lb2-card lb2-mine"><div class="lb2-cap">&#127919; Your Current Rank</div><div class="lb2-mrow"><div class="lb2-av big">${picInner(myName, myPic(true))}</div><div class="lb2-mi"><b>${escapeHtml(myName)}</b><span>Total Score: ${myPts}</span><span>${LB_MODES[md]} / Medixella</span></div><div class="lb2-rk"><strong>${rank ? '#' + rank : '...'}</strong><span>Current Rank</span></div></div></div>`;
   if (lbState.syncFail && !lbState.err) h += `<div class="lb2-card"><p class="lb-note">Your latest score could not be uploaded yet, so the list may show an older score. Check your internet and open this page again.</p></div>`;
   if (lbState.stale) h += `<div class="lb2-card"><p class="lb-note">Showing the list saved ${lbAgo((lbState.atm || {})[md])}. ${escapeHtml(lbState.stale)}</p><button class="ai-go" id="lbRetry">Try again</button></div>`;
   if (lbState.err === 'offline') h += `<div class="lb2-card"><p class="lb-note">You are offline. Connect to the internet to see the leaderboard.</p></div>`;
@@ -1732,11 +1784,11 @@ function leadersHTML() {
   else if (list) {
     const meta = [['#1', 'crown', 'gold'], ['#2', 'medal', 'silver'], ['#3', 'ribbon', 'bronze']];
     const ico = { crown: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 18h18M4 8l4 4 4-7 4 7 4-4-2 10H6z"/></svg>', medal: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 3l4 6 4-6M7 3h10l-3 6M12 21a5 5 0 100-10 5 5 0 000 10z"/></svg>', ribbon: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5L7 21l5-3 5 3-1.5-7.5"/></svg>' };
-    h += `<div class="lb2-pod">` + list.slice(0, 3).map((r, i) => `<div class="lb2-pc ${meta[i][2]} ${r.uid === me ? 'me' : ''}"><div class="lb2-bar"></div><div class="lb2-ic">${ico[meta[i][1]]}</div><div class="lb2-pn">${meta[i][0]}</div><div class="lb2-av big">${escapeHtml(lbInit(r.name))}</div><div class="lb2-nm">${escapeHtml(r.name)}</div><div class="lb2-sc">${r.points}</div><div class="lb2-sl">Total Score</div><div class="lb2-ss">${sub(r)}</div></div>`).join('') + `</div>`;
+    h += `<div class="lb2-pod">` + list.slice(0, 3).map((r, i) => `<div class="lb2-pc ${meta[i][2]} ${r.uid === me ? 'me' : ''}"><div class="lb2-bar"></div><div class="lb2-ic">${ico[meta[i][1]]}</div><div class="lb2-pn">${meta[i][0]}</div><div class="lb2-av big">${picInner(r.name, r.uid === me ? myPic(true) : r.pic)}</div><div class="lb2-nm">${escapeHtml(r.name)}</div><div class="lb2-sc">${r.points}</div><div class="lb2-sl">Total Score</div><div class="lb2-ss">${sub(r)}</div></div>`).join('') + `</div>`;
     if (list.length > 3) {
       const rest = list.slice(3), rows = rest.slice(0, 17);
       h += `<div class="lb2-card"><div class="lb2-ttl"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 010 6.4M18 14.3c2 .7 3.5 2.4 3.5 5.2"/></svg>Top Students</div>`;
-      h += rows.map((r, i) => `<div class="lb2-row ${r.uid === me ? 'me' : ''}"><span class="lb2-n">#${i + 4}</span><div class="lb2-av">${escapeHtml(lbInit(r.name))}</div><div class="lb2-who"><b>${escapeHtml(r.name)}</b><small>${sub(r)}</small></div><div class="lb2-pt"><b>${r.points}</b><small>Score</small></div><span class="lb2-st">&#9734;</span></div>`).join('');
+      h += rows.map((r, i) => `<div class="lb2-row ${r.uid === me ? 'me' : ''}"><span class="lb2-n">#${i + 4}</span><div class="lb2-av">${picInner(r.name, r.uid === me ? myPic(true) : r.pic)}</div><div class="lb2-who"><b>${escapeHtml(r.name)}</b><small>${sub(r)}</small></div><div class="lb2-pt"><b>${r.points}</b><small>Score</small></div><span class="lb2-st">&#9734;</span></div>`).join('');
       h += `</div>`;
     }
   }
@@ -1841,7 +1893,7 @@ const STORAGE_AVAILABLE = typeof window !== 'undefined' && !!window.storage
 const memoryStore = {};
 
 function lsGet(k){ try { return window.localStorage.getItem(LSP + k); } catch (e) { return null; } }
-const ACC_SYNC_RE = /^(priv:mystats:|blocks$|blocks:del$|hl:|qn:|ln:|goal$|exam$|name$|name_at$|lb:name$|lb:auth$|lb:wk$|lb:mo$|lb:best$|uni$|year$|d10y$|d10s$)/;
+const ACC_SYNC_RE = /^(priv:mystats:|blocks$|blocks:del$|hl:|qn:|ln:|goal$|exam$|name$|name_at$|lb:name$|lb:auth$|lb:wk$|lb:mo$|lb:best$|uni$|year$|d10y$|d10s$|pic$|picS$)/;
 let ACC_DIRTY_HOOK = null;
 function lsSet(k,v){ try { window.localStorage.setItem(LSP + k, v); if (ACC_SYNC_RE.test(k)) { window.localStorage.setItem(LSP + '_st:' + k, String(Date.now())); if (ACC_DIRTY_HOOK) ACC_DIRTY_HOOK(); } return true; } catch (e) { return false; } }
 
@@ -3565,7 +3617,7 @@ function homeHTML() {
     <div class="mx-logo"><img src="${LOGO_URI}" alt="Medixella"></div>
   </div>
   <div class="mx-welcome">
-    <div class="mxw-t"><small>${_nm ? 'Welcome back' : 'Welcome'}</small><h1>${_nm ? escapeHtml(_nm) : 'Medixella'}<span id="mxMedalIc">${mxMedalHTML().icon}</span></h1><div id="mxMedalLn">${mxMedalHTML().line}</div></div>
+    <div class="mxw-av" data-pic-open="1" title="Profile picture">${picInner(_nm || 'Medixella', myPic(false))}</div><div class="mxw-t"><small>${_nm ? 'Welcome back' : 'Welcome'}</small><h1>${_nm ? escapeHtml(_nm) : 'Medixella'}<span id="mxMedalIc">${mxMedalHTML().icon}</span></h1><div id="mxMedalLn">${mxMedalHTML().line}</div></div>
   </div>
   <div class="mx-gold" id="mxGoldNote" style="display:none"></div>
   <div class="home-stats">
@@ -4747,6 +4799,7 @@ const NEWS = [
   { id: 'n47', kind: 'study', date: '28 Nov 2026', title: 'Surgery Anki flashcards + whole-deck download', body: 'Open Flashcards, then Surgery, to download 14 high-yield Anki decks (832 cards); every card shows the book page it comes from. New: at the top of both Medicine and Surgery you can now download the whole deck in one go, or pick section by section below.' },
   { id: 'n48', kind: 'study', date: '29 Nov 2026', title: 'Daily limit is now 1,500 questions', body: 'You can now answer up to 1,500 new questions a day. In Settings, your own daily goal can be set anywhere from 1 to 1,500.' },
   { id: 'n49', kind: 'study', date: '2 Dec 2026', title: 'Choose your Daily 10', body: 'Your Daily 10 now comes from your own year. In Settings > Daily 10 you can pick which years and which subjects it uses.' },
+  { id: 'n50', kind: 'study', date: '2 Dec 2026', title: 'Add your profile picture', body: 'In Settings > My info you can add a profile picture: take a photo, choose one from your gallery, or pick an avatar. It shows beside your name on Home and on the Leaderboard.' },
 ];
 function newsSeen() { try { return JSON.parse(lsGet('newsSeen') || 'null'); } catch (e) { return null; } }
 function newsMark() { try { lsSet('newsSeen', JSON.stringify(NEWS.map(n => n.id))); } catch (e) {} }
@@ -5127,7 +5180,7 @@ function settingsHTML() {
   <div class="mxs-wrap">
     <div class="mxs-acc ${mxsOpen === 'info' ? 'open' : ''}" data-acc="info"><button class="mxs-ah" data-acc-t="info"><span class="ai">&#128100;</span><span class="at"><b>My info</b><small>Name, exam date and daily goal</small></span><span class="chev">&#8250;</span></button><div class="mxs-ab">
     <div class="mxs-card"><div class="mxs-sub">Your name shows on Home and on the Leaderboard.  You can change it any time.</div>
-      <div class="mi-top"><div class="lb2-av big" id="miAv">${escapeHtml(lbInit(mxqName() || '?'))}</div><div class="mi-st"><b>${escapeHtml(mxqName() || 'No name yet')}</b><span>${an} answered &middot; ${an ? Math.round(100 * cr / an) : 0}% accuracy</span></div></div>
+      <div class="pic-hero"><div class="pic-big" data-pic-open="1" id="miAv"><div class="pi">${picInner(mxqName() || '?', myPic(false))}</div><div class="pic-cam">&#128247;</div></div><div class="pic-nm">${escapeHtml(mxqName() || 'No name yet')}</div><div class="pic-sub">${an} answered &middot; ${an ? Math.round(100 * cr / an) : 0}% accuracy</div><div class="pic-btns"><button class="pic-b1" data-pic-open="1">Change picture</button>${myPic(false) ? '<button class="pic-b2" data-pic-rm="1">Remove</button>' : ''}</div></div>
       <label class="mi-f"><span>Name</span><input id="miName" maxlength="24" value="${escapeHtml(mxqName())}" placeholder="Your name" ${mxqNameLocked() ? 'readonly style="opacity:.6"' : ''}></label>${mxqNameLocked() ? `<div class="mxs-sub" style="margin:-4px 0 8px">You changed your name recently. You can change it again on <b>${mxqNameNextStr()}</b>.</div>` : ''}
       <label class="mi-f"><span>University / college (optional)</span><input id="miUni" maxlength="60" value="${escapeHtml(lsGet('uni') || '')}" placeholder="Your university"></label>
       <label class="mi-f"><span>Year / class (optional)</span><input id="miYear" maxlength="30" value="${escapeHtml(lsGet('year') || '')}" placeholder="e.g. Final year MBBS"></label>
