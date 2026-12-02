@@ -24,7 +24,7 @@ input,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-r
 .acc{border-top:1px solid var(--line);padding:12px 0}.acc:first-child{border-top:0}
 .em{font-weight:700;word-break:break-all}.tag{display:inline-block;font-size:12px;border-radius:99px;padding:2px 9px;margin-left:6px;font-weight:700}
 .t-ok{background:#d9f3ef;color:#0b6f66}.t-pend{background:#fdeccd;color:#8a5a0a}.t-stop{background:#f3d9d6;color:#9b2a1d}.t-exp{background:#e6e6e6;color:#444}
-.mut{color:var(--mut);font-size:13px}.dev{font-size:13px;color:var(--mut);margin-top:4px}
+.info{margin-top:10px;padding:10px;border-radius:10px;background:rgba(127,127,127,.1);overflow-x:auto}.info th{text-align:left;padding-right:12px;color:var(--mut);font-weight:600;white-space:nowrap}.mut{color:var(--mut);font-size:13px}.dev{font-size:13px;color:var(--mut);margin-top:4px}
 .dev button{padding:2px 8px;font-size:12px;margin-left:6px}
 #lock{position:fixed;inset:0;background:var(--navy);z-index:99;display:none;align-items:center;justify-content:center;padding:20px}#lock .bx{background:#fff;border-radius:16px;padding:22px;max-width:380px;width:100%;text-align:center}#lock h2{margin:0 0 6px;color:var(--navy)}#lock input[type=password]{width:100%;margin:8px 0;padding:12px}#lock button{width:100%;margin-top:8px;padding:12px}#lock .e{color:var(--red);min-height:20px;font-size:14px}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;display:none;max-width:90%;z-index:9}
@@ -40,7 +40,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
 <script>
 const API='https://medixella-accounts.medixella.workers.dev/api/';
 firebase.initializeApp({apiKey:'AIzaSyAo9v19hOkf3TbYZ_EdHMUgd6Pdjnp9aAA',authDomain:'medixella-top-students.firebaseapp.com',projectId:'medixella-top-students'});
-const $=s=>document.querySelector(s);let DATA=null,TAB='pending',Q='';
+const $=s=>document.querySelector(s);let DATA=null,TAB='pending',Q='',YR='all',OPEN={};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',3200)}
 async function call(path,body){const u=firebase.auth().currentUser;const idToken=await u.getIdToken();
@@ -95,16 +95,42 @@ async function load(){DATA=await call('list');render()}
 const dstr=d=>d?new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'no end date';
 const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-t)/60000);return m<2?'just now':m<90?m+' min ago':m<2880?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
 function status(a){if(a.blocked)return['Blocked','t-stop'];if(a.status==='stopped')return['Stopped','t-stop'];if(a.status!=='active')return['Waiting','t-pend'];if(a.exp_day&&DATA.today>a.exp_day)return['Expired','t-exp'];return['Active','t-ok']}
+const YL={'1':'1st Year','2':'2nd Year','3':'3rd Year','4':'4th Year','F':'Final Year'};
+const yr=a=>(a.info&&a.info.year)||'';
+const yname=a=>YL[yr(a)]||'Year not set';
+const nameOf=e=>{const a=DATA.accounts.find(x=>x.email===e);return a&&a.info&&a.info.name?a.info.name:''};
+function warnText(f){const d=f.detail||'';
+  if(f.kind==='many-key-fetches')return ['Opened an unusually high number of questions or PDFs in one day','This looks like someone trying to pull out the question bank. '+d];
+  if(f.kind==='daily-limit')return ['Reached the daily question limit','Solved or opened the maximum allowed in one day. '+d];
+  return [f.kind,d]}
+function infoPanel(a){const i=a.info;
+  if(!i)return '<div class="info"><p class="mut">No study data yet. It appears after this student opens the updated app while online.</p></div>';
+  const acc=i.solved?Math.round(i.correct/i.solved*100):0;
+  const subj=Object.entries(i.subj||{}).sort((x,y)=>y[1][0]-x[1][0]);
+  return '<div class="info"><table><tr><th>Name in the app</th><td>'+esc(i.name||'not set')+'</td></tr>'+
+  '<tr><th>Year</th><td>'+esc(yname(a))+(i.yearText?' <span class="mut">(they wrote: '+esc(i.yearText)+')</span>':'')+'</td></tr>'+
+  '<tr><th>Questions solved</th><td><b>'+(i.solved||0)+'</b> &nbsp; correct <b>'+(i.correct||0)+'</b> &nbsp; accuracy <b>'+acc+'%</b></td></tr>'+
+  '<tr><th>Blocks finished</th><td>'+(i.blocks||0)+(i.last?' &nbsp; last study '+ago(i.last):'')+'</td></tr>'+
+  '<tr><th>Streak</th><td>'+(i.streak||0)+' days (best '+(i.best||0)+')</td></tr>'+
+  '<tr><th>Daily goal / exam date</th><td>'+esc(i.goal||'not set')+' / '+esc(i.exam||'not set')+'</td></tr>'+
+  '<tr><th>Phones</th><td>'+(a.devices.length?a.devices.map(d=>esc(d.name)).join(', '):'none')+'</td></tr>'+
+  '<tr><th>Data updated</th><td>'+ago(i.t||0)+'</td></tr></table>'+
+  (subj.length?'<table style="margin-top:8px"><tr><th>Subject</th><th>Solved</th><th>Correct</th><th>Accuracy</th></tr>'+subj.map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+x[1][0]+'</td><td>'+x[1][1]+'</td><td>'+Math.round(x[1][1]/x[1][0]*100)+'%</td></tr>').join('')+'</table>':'')+'</div>'}
 function render(){
   const A=DATA.accounts,cnt=k=>A.filter(a=>status(a)[0]===k).length;
   let h='<div class="card"><div class="row"><b>Add or activate by email</b></div><div class="row" style="margin-top:8px"><input id="ne" type="email" placeholder="student@gmail.com" style="flex:1;min-width:200px"><input id="nd" type="date"><button id="na">Activate</button></div><div class="mut" style="margin-top:6px">Leave the date empty for no end date. If the student signs up later, they are active straight away.</div></div>';
   h+='<div class="tabs">'+[['pending','Waiting ('+cnt('Waiting')+')'],['active','Active ('+cnt('Active')+')'],['all','All ('+A.length+')'],['proxy','Proxy ('+A.filter(x=>x.proxy).length+')'],['flags','Warnings ('+DATA.flags.length+')'],['audit','Log']].map(t=>'<button data-t="'+t[0]+'" class="'+(TAB===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>';
-  if(TAB==='flags'){h+='<div class="card">'+(DATA.flags.length?'<table><tr><th>When</th><th>Account</th><th>What</th></tr>'+DATA.flags.map(f=>'<tr><td>'+ago(f.ts)+'</td><td>'+esc(f.email)+'</td><td>'+esc(f.kind)+': '+esc(f.detail)+'</td></tr>').join('')+'</table>':'<p class="mut">No warnings.</p>')+'</div>'}
+  if(TAB==='flags'){const F=DATA.flags,by={};F.forEach(f=>{by[f.email]=(by[f.email]||0)+1});
+    h+='<div class="card"><div class="mut" style="margin-bottom:8px">Each line says who it was and what they did. A web app cannot tell when someone takes a screenshot, so screenshots are not listed. Warnings come from how many questions or PDFs an account asks for.</div>'+
+    (F.length?'<div class="mut" style="margin-bottom:8px"><b>Warnings per student:</b> '+Object.entries(by).sort((x,y)=>y[1]-x[1]).map(x=>esc(nameOf(x[0])||x[0])+' ('+x[1]+')').join(' · ')+'</div>':'')+
+    (F.length?'<table><tr><th>When</th><th>Student</th><th>What they did</th></tr>'+F.map(f=>{const w=warnText(f);return '<tr><td>'+ago(f.ts)+'</td><td>'+(nameOf(f.email)?'<b>'+esc(nameOf(f.email))+'</b><br>':'')+esc(f.email)+'</td><td><b>'+esc(w[0])+'</b><br><span class="mut">'+esc(w[1])+'</span></td></tr>'}).join('')+'</table>':'<p class="mut">No warnings.</p>')+'</div>'}
   else if(TAB==='audit'){h+='<div class="card" id="aud"><p class="mut">Loading…</p></div>'}
   else{
     if(TAB==='proxy')h+='<div class="card"><div class="row"><b>Proxy accounts</b></div><div class="mut" style="margin:4px 0 8px">A proxy account works like every other account, but the student can change an answer any time before finishing the block. Answers are final once the block is finished.</div><div class="row"><input id="pe" type="email" placeholder="email@gmail.com" style="flex:1;min-width:200px"><button id="pa">Add to Proxy</button></div></div>';
-    h+='<div class="card"><input id="q" placeholder="Search by email or note" value="'+esc(Q)+'" style="width:100%">';
-    const L=A.filter(a=>(TAB==='all'||TAB==='proxy'&&a.proxy||(TAB==='pending'?status(a)[0]==='Waiting':TAB==='active'?status(a)[0]==='Active':false))&&(!Q||(a.email+' '+(a.note||'')).toLowerCase().includes(Q.toLowerCase())));
+    const act_=A.filter(a=>status(a)[0]==='Active'),yc=k=>act_.filter(a=>(yr(a)||'-')===k).length;
+    h+='<div class="card"><div class="mut" style="margin-bottom:6px"><b>Active students by year</b> (tap to filter)</div><div class="row">'+[['all','All ('+act_.length+')'],['1','1st Year ('+yc('1')+')'],['2','2nd Year ('+yc('2')+')'],['3','3rd Year ('+yc('3')+')'],['4','4th Year ('+yc('4')+')'],['F','Final Year ('+yc('F')+')'],['-','Not set ('+yc('-')+')']].map(y=>'<button data-yr="'+y[0]+'" class="'+(YR===y[0]?'':'g')+'">'+y[1]+'</button>').join('')+'</div></div>';
+    h+='<div class="card"><input id="q" placeholder="Search by email, name or note" value="'+esc(Q)+'" style="width:100%">';
+    const L=A.filter(a=>(TAB==='all'||TAB==='proxy'&&a.proxy||(TAB==='pending'?status(a)[0]==='Waiting':TAB==='active'?status(a)[0]==='Active':false))&&(YR==='all'||(yr(a)||'-')===YR)&&(!Q||(a.email+' '+(a.note||'')+' '+((a.info&&a.info.name)||'')).toLowerCase().includes(Q.toLowerCase())));
     h+=L.length?L.map(card).join(''):'<p class="mut" style="margin-top:10px">Nobody here.</p>';h+='</div>';
   }
   $('#m').innerHTML=h;
@@ -113,10 +139,11 @@ function render(){
   document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;render()});
   const q=$('#q');if(q)q.oninput=()=>{Q=q.value;const p=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
   document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>handle(b));
+  document.querySelectorAll('[data-yr]').forEach(b=>b.onclick=()=>{YR=b.dataset.yr;render()});
   if(TAB==='audit')call('audit').then(r=>{$('#aud').innerHTML='<table><tr><th>When</th><th>Action</th><th>Account</th><th>Detail</th></tr>'+r.rows.map(x=>'<tr><td>'+ago(x.ts)+'</td><td>'+esc(x.action)+'</td><td>'+esc(x.target)+'</td><td>'+esc(x.detail)+'</td></tr>').join('')+'</table>'}).catch(e=>toast(e.message));
 }
 function card(a){const s=status(a),u=a.usage;
-  return '<div class="acc"><div><span class="em">'+esc(a.email)+'</span><span class="tag '+s[1]+'">'+s[0]+'</span>'+(a.proxy?'<span class="tag t-ok" style="background:#6d4aff;color:#fff">Proxy</span>':'')+'</div>'+
+  return '<div class="acc"><div>'+(a.info&&a.info.name?'<b>'+esc(a.info.name)+'</b> · ':'')+'<span class="em">'+esc(a.email)+'</span><span class="tag t-pend" style="background:#e8eefc;color:#1f3a8a">'+esc(yname(a))+'</span><span class="tag '+s[1]+'">'+s[0]+'</span>'+(a.proxy?'<span class="tag t-ok" style="background:#6d4aff;color:#fff">Proxy</span>':'')+'</div>'+
   '<div class="mut">'+(a.status==='active'?'Ends: '+dstr(a.exp_day):'Signed up '+ago(a.created))+' · last seen '+ago(a.last_seen)+(u?' · today: '+u.keys+' key fetches':'')+(a.note?' · '+esc(a.note):'')+'</div>'+
   a.devices.map(d=>'<div class="dev">📱 '+esc(d.name)+' · last used '+ago(d.last)+'<button class="g" data-a="rmdev" data-e="'+esc(a.email)+'" data-d="'+esc(d.id)+'">Remove</button></div>').join('')+
   '<div class="row" style="margin-top:8px"><input type="date" data-date="'+esc(a.email)+'" value="'+esc(a.exp_day||'')+'">'+
@@ -126,10 +153,12 @@ function card(a){const s=status(a),u=a.usage;
   '<button class="g" data-a="swap" data-e="'+esc(a.email)+'">Reset swap wait</button>'+
   '<button class="'+(a.blocked?'g':'r')+'" data-a="block" data-e="'+esc(a.email)+'" data-on="'+(a.blocked?0:1)+'">'+(a.blocked?'Unblock':'Block')+'</button>'+
   (TAB==='proxy'&&a.proxy?'<button class="a" data-a="proxy" data-e="'+esc(a.email)+'" data-on="0">Remove from Proxy</button>':'')+
+  '<button data-a="info" data-e="'+esc(a.email)+'">'+(OPEN[a.email]?'Hide info':'Info')+'</button>'+
   '<button class="g" data-a="note" data-e="'+esc(a.email)+'">Note</button>'+
-  '<button class="r" data-a="del" data-e="'+esc(a.email)+'">Delete</button></div></div>'}
+  '<button class="r" data-a="del" data-e="'+esc(a.email)+'">Delete</button></div>'+(OPEN[a.email]?infoPanel(a):'')+'</div>'}
 async function act(p,b,ok){try{await call(p,b);toast(ok||'Done');await load()}catch(e){toast(e.message)}}
 function handle(b){const e=b.dataset.e,k=b.dataset.a;
+  if(k==='info'){OPEN[e]=!OPEN[e];return render()}
   if(k==='set'){const d=document.querySelector('[data-date="'+CSS.escape(e)+'"]').value;return act('activate',{email:e,exp:d||null},'Saved')}
   if(k==='plus'){const a=DATA.accounts.find(x=>x.email===e);let base=(a.exp_day&&a.exp_day>=DATA.today)?a.exp_day:DATA.today;const t=new Date(base+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+30);return act('activate',{email:e,exp:t.toISOString().slice(0,10)},'Extended to '+dstr(t.toISOString().slice(0,10)))}
   if(k==='stop'){if(confirm('Stop '+e+'? They are locked out on their next open.'))act('stop',{email:e},'Stopped')}

@@ -2351,6 +2351,20 @@ async function accSyncPull() {
     return ch;
   } catch (e) { return false; }
 }
+async function accInfo() {
+  // small summary the admin page shows for this student (name, year, how many questions solved, progress)
+  try {
+    const st = await getLocalStats(), at = st.attempts || {}, by = {}; let solved = 0, correct = 0;
+    const subj = {}; (QBANK || []).forEach(q => { subj[q.id] = q.subject; });
+    for (const id in at) {
+      const a = at[id]; if (!a || !(a.seen > 0)) continue;
+      solved++; const ok = a.correctCount > 0; if (ok) correct++;
+      const sb = subj[id] || 'Other'; (by[sb] = by[sb] || [0, 0])[0]++; if (ok) by[sb][1]++;
+    }
+    const ss = st.sessions || [], last = ss.reduce((m, s) => Math.max(m, s.date || 0), 0);
+    return { name: (lsGet('name') || '').trim(), year: accMyYear(), yearText: (lsGet('year') || '').trim(), solved, correct, blocks: ss.length, last, streak: (st.streak || {}).current || 0, best: (st.streak || {}).longest || 0, goal: lsGet('goal') || '', exam: lsGet('exam') || '', subj: by };
+  } catch (e) { return null; }
+}
 async function accSyncPush(force) {
   if (!MXQ_ACCT || !navigator.onLine || ACC_PUSHING || (!ACC_DIRTY && !force)) return;
   ACC_PUSHING = true;
@@ -2361,7 +2375,8 @@ async function accSyncPush(force) {
       Object.keys(snap).forEach(k => { if (k.indexOf('priv:mystats:') === 0 || k === 'blocks') delete snap[k]; });
       blob = JSON.stringify(snap); if (blob.length > 590000) return;
     }
-    const r = await accCall('sync/put', { idToken: await u.getIdToken(), deviceId: mxqDeviceId(), blob });
+    const info = await accInfo();
+    const r = await accCall('sync/put', { idToken: await u.getIdToken(), deviceId: mxqDeviceId(), blob, info });
     if (r.state === 'ok') ACC_DIRTY = false;
   } catch (e) {} finally { ACC_PUSHING = false; }
 }
@@ -2451,7 +2466,7 @@ function accAskYear(force) {
   d.innerHTML = '<div class="yr-card"><h3>Which year are you in?</h3><p>We save your year first, so it works with no internet. Everything else is saved after it.</p>' +
     [['1', '1st Year'], ['2', '2nd Year'], ['3', '3rd Year'], ['4', '4th Year'], ['F', 'Final Year']].map(x => `<button class="yr-b" data-yr="${x[0]}">${x[1]}</button>`).join('') + '</div>';
   document.body.appendChild(d);
-  d.addEventListener('click', e => { const b = e.target.closest('[data-yr]'); if (!b) return; lsSet('myyear', b.getAttribute('data-yr')); d.remove(); accPrefetch(); if (currentScreen === 'settings') { const s = document.getElementById('offSt'); if (s) s.innerHTML = accOffText(); } if (currentScreen === 'home') render(); });
+  d.addEventListener('click', e => { const b = e.target.closest('[data-yr]'); if (!b) return; lsSet('myyear', b.getAttribute('data-yr')); ACC_DIRTY = true; setTimeout(() => accSyncPush(true), 800); d.remove(); accPrefetch(); if (currentScreen === 'settings') { const s = document.getElementById('offSt'); if (s) s.innerHTML = accOffText(); } if (currentScreen === 'home') render(); });
 }
 async function accPrefetch() {
   if (!MXQ_ACCT || ACC_PF.run || !navigator.onLine || !QBANK.length) return;
