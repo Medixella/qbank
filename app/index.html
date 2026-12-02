@@ -1841,7 +1841,7 @@ const STORAGE_AVAILABLE = typeof window !== 'undefined' && !!window.storage
 const memoryStore = {};
 
 function lsGet(k){ try { return window.localStorage.getItem(LSP + k); } catch (e) { return null; } }
-const ACC_SYNC_RE = /^(priv:mystats:|blocks$|blocks:del$|hl:|qn:|ln:|goal$|exam$|name$|name_at$|lb:name$|lb:auth$|lb:wk$|lb:mo$|lb:best$|uni$|year$)/;
+const ACC_SYNC_RE = /^(priv:mystats:|blocks$|blocks:del$|hl:|qn:|ln:|goal$|exam$|name$|name_at$|lb:name$|lb:auth$|lb:wk$|lb:mo$|lb:best$|uni$|year$|d10y$|d10s$)/;
 let ACC_DIRTY_HOOK = null;
 function lsSet(k,v){ try { window.localStorage.setItem(LSP + k, v); if (ACC_SYNC_RE.test(k)) { window.localStorage.setItem(LSP + '_st:' + k, String(Date.now())); if (ACC_DIRTY_HOOK) ACC_DIRTY_HOOK(); } return true; } catch (e) { return false; } }
 
@@ -3477,7 +3477,7 @@ function todayPanelHTML(stats, done) {
     </div>
     <div class="rank-bar"><i style="width:${rk.pct}%"></i></div>
     <div class="today-actions">
-      <button class="t-btn gold" id="daily10">&#9889; Daily 10<small>Same set every day &middot; 5 min</small></button>
+      <button class="t-btn gold" id="daily10">&#9889; Daily 10<small>Your set for today &middot; 5 min</small></button>
       <button class="t-btn navy" id="fixWeak">&#127919; ${weak ? 'Fix ' + escapeHtml(weak.subject) : 'Fix weak spots'}<small>${weak ? weak.wrong + ' missed &middot; ' + weak.acc + '% accuracy' : 'Redo what you got wrong'}</small></button>
     </div>
     <div class="countdown" id="examCd">${dd === null ? '<div class="cd-l" style="text-align:left">&#128197; Tap to set your exam date<br>and see a live countdown</div>' : (dd >= 0 ? '<div><span class="cd-n">' + dd + '</span> <span style="font-size:12px;color:#cfe0e6">days to finals</span></div><div class="cd-l">tap to edit</div>' : '<div class="cd-l" style="text-align:left">Exam date passed &mdash; tap to update</div>')}</div>
@@ -3493,9 +3493,9 @@ function attachTodayEvents() {
   const d10 = document.getElementById('daily10');
   if (d10) d10.addEventListener('click', async () => {
     await ensureLoaded(); const stats = await getLocalStats();
-    const L = ['Medicine', 'Surgery', 'Paediatrics', 'Obstetrics', 'Gynaecology', 'Ophthalmology', 'ENT'];
-    let pool = QBANK.filter(q => L.includes(q.subject)).sort((a, b) => a.id < b.id ? -1 : 1);
-    const rnd = mxqSeeded(new Date().toISOString().slice(0, 10)); const keyed = pool.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    let pool = d10Pool().sort((a, b) => a.id < b.id ? -1 : 1);
+    if (!pool.length) pool = QBANK.slice().sort((a, b) => a.id < b.id ? -1 : 1);
+    const rnd = mxqSeeded(new Date().toISOString().slice(0, 10) + '|' + d10Years().join('') + '|' + d10Subj().join(',')); const keyed = pool.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     const fresh = keyed.filter(q => !stats.attempts[q.id]); const pick = (fresh.length >= 10 ? fresh : keyed).slice(0, 10);
     beginSession(pick, { kind: 'block', title: 'Daily 10 · ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), subject: 'Mixed', mode: 'untimed', reviewMode: 'immediate' }, stats);
   });
@@ -5103,6 +5103,19 @@ async function mxsWakeSync() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) mxsWakeSync(); });
 try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (MXS.theme === 'auto') mxsApply(); }); } catch (e) {}
 mxsApply();
+const D10Y = [['1', '1st Year'], ['2', '2nd Year'], ['3', '3rd Year'], ['4', '4th Year'], ['F', 'Final Year']];
+function d10Years() { try { const a = JSON.parse(lsGet('d10y') || 'null'); if (Array.isArray(a) && a.length) return a; } catch (e) {} const m = accMyYear(); return m ? [m] : D10Y.map(x => x[0]); }
+function d10Subj() { try { const a = JSON.parse(lsGet('d10s') || 'null'); if (Array.isArray(a)) return a; } catch (e) {} return []; }
+function d10Subjects() { const ys = d10Years(), set = {}; (QBANK || []).forEach(q => { if (ys.some(y => accInYear(q, y))) set[q.subject] = 1; }); return Object.keys(set).sort(); }
+function d10Pool() { const ys = d10Years(), ss = d10Subj(); return (QBANK || []).filter(q => ys.some(y => accInYear(q, y)) && (!ss.length || ss.includes(q.subject))); }
+function d10Card() {
+  const ys = d10Years(), ss = d10Subj(), subs = d10Subjects();
+  return `<div class="mxs-card"><div class="mxs-h">&#9889; Daily 10</div><div class="mxs-sub">Choose where your 10 daily questions come from. Tap to switch a year on or off.</div>
+    <div class="mxs-chips" style="flex-wrap:wrap">${D10Y.map(y => `<button class="mxs-ch ${ys.includes(y[0]) ? 'on' : ''}" data-d10y="${y[0]}">${y[1]}</button>`).join('')}</div>
+    <div class="mxs-h" style="margin-top:12px">Subjects</div><div class="mxs-sub">Leave on All subjects, or pick only the ones you want.</div>
+    <div class="mxs-chips" style="flex-wrap:wrap"><button class="mxs-ch ${ss.length ? '' : 'on'}" data-d10s="*">All subjects</button>${subs.map(x => `<button class="mxs-ch ${ss.includes(x) ? 'on' : ''}" data-d10s="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join('')}</div>
+    <div class="mxs-sub" style="margin-top:10px"><b>${d10Pool().length.toLocaleString()}</b> questions in your Daily 10 pool.</div></div>`;
+}
 function goSettings() { currentScreen = 'settings'; homeGroup = null; render(); }
 let mxsOpen = '';
 function settingsHTML() {
@@ -5122,6 +5135,7 @@ function settingsHTML() {
       <button class="mi-save" id="miSave">Save changes</button>
       <div class="mxs-sub" style="margin:8px 0 0">Only your name (and score) is visible to others on the Leaderboard. University and year stay on this device.</div></div>
     </div></div>
+    <div class="mxs-acc ${mxsOpen === 'd10' ? 'open' : ''}" data-acc="d10"><button class="mxs-ah" data-acc-t="d10"><span class="ai">&#9889;</span><span class="at"><b>Daily 10</b><small>Choose your years and subjects</small></span><span class="chev">&#8250;</span></button><div class="mxs-ab">${d10Card()}</div></div>
     <div class="mxs-acc ${mxsOpen === 'app' ? 'open' : ''}" data-acc="app"><button class="mxs-ah" data-acc-t="app"><span class="ai">&#127769;</span><span class="at"><b>Appearance</b><small>Day / night, eye comfort, screen on</small></span><span class="chev">&#8250;</span></button><div class="mxs-ab">
     <div class="mxs-card"><div class="mxs-h">Theme</div><div class="mxs-sub">Choose how the app looks. Auto follows your phone.</div>
       <div class="mxs-chips">${chip('light', '&#9728;&#65039;', 'Day')}${chip('dark', '&#127769;', 'Night')}${chip('auto', '&#128241;', 'Auto')}</div></div>
@@ -5137,6 +5151,16 @@ function settingsHTML() {
   </div>` + tabbarHTML('settings');
 }
 function attachSettingsEvents() {
+  document.querySelectorAll('[data-d10y]').forEach(b => b.addEventListener('click', () => {
+    const y = b.getAttribute('data-d10y'); let ys = d10Years(); ys = ys.includes(y) ? ys.filter(x => x !== y) : ys.concat(y);
+    if (!ys.length) { mxqToast('Keep at least one year on'); return; }
+    lsSet('d10y', JSON.stringify(ys)); const ok = d10Subjects(); lsSet('d10s', JSON.stringify(d10Subj().filter(x => ok.includes(x)))); mxsOpen = 'd10'; render();
+  }));
+  document.querySelectorAll('[data-d10s]').forEach(b => b.addEventListener('click', () => {
+    const k = b.getAttribute('data-d10s'); let ss = d10Subj();
+    if (k === '*') ss = []; else ss = ss.includes(k) ? ss.filter(x => x !== k) : ss.concat(k);
+    lsSet('d10s', JSON.stringify(ss)); mxsOpen = 'd10'; render();
+  }));
   document.querySelectorAll('[data-acc-t]').forEach(b => b.addEventListener('click', () => { const k = b.getAttribute('data-acc-t'); mxsOpen = mxsOpen === k ? '' : k; document.querySelectorAll('.mxs-acc').forEach(a => a.classList.toggle('open', a.getAttribute('data-acc') === mxsOpen)); }));
   document.querySelectorAll('[data-nav]').forEach(el => el.addEventListener('click', () => { const n = el.getAttribute('data-nav'); if (n === 'home') { homeGroup = null; goHome(); } else if (n === 'settings') goSettings(); else if (n === 'leaders') goLeaders(); else goStats(); }));
   document.querySelectorAll('[data-mxs-theme]').forEach(b => b.addEventListener('click', () => { MXS.theme = b.getAttribute('data-mxs-theme'); mxsSave(); mxsApply(); render(); }));
