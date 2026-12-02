@@ -4745,6 +4745,7 @@ const NEWS = [
   { id: 'n46', kind: 'content', date: '28 Nov 2026', title: 'Obstetrics and Gynaecology rapid revision sheets', body: 'Rapid Revision Sheets now also has Obstetrics (9 PDFs) and Gynaecology (7 PDFs). Each sheet is built from LUMHS past papers and shows the exam-favourite facts. Open Rapid Revision Sheets to read or download them.' },
   { id: 'n47', kind: 'study', date: '28 Nov 2026', title: 'Surgery Anki flashcards + whole-deck download', body: 'Open Flashcards, then Surgery, to download 14 high-yield Anki decks (832 cards); every card shows the book page it comes from. New: at the top of both Medicine and Surgery you can now download the whole deck in one go, or pick section by section below.' },
   { id: 'n48', kind: 'study', date: '29 Nov 2026', title: 'Daily limit is now 1,500 questions', body: 'You can now answer up to 1,500 new questions a day. In Settings, your own daily goal can be set anywhere from 1 to 1,500.' },
+  { id: 'n49', kind: 'study', date: '2 Dec 2026', title: 'Choose your Daily 10', body: 'Your Daily 10 now comes from your own year. In Settings > Daily 10 you can pick which years and which subjects it uses.' },
 ];
 function newsSeen() { try { return JSON.parse(lsGet('newsSeen') || 'null'); } catch (e) { return null; } }
 function newsMark() { try { lsSet('newsSeen', JSON.stringify(NEWS.map(n => n.id))); } catch (e) {} }
