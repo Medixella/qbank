@@ -1891,7 +1891,7 @@ function loadAllFlashcards() {
 }
 
 async function ensureLoaded() {
-  if (QBANK.length === 0) { QBANK = loadAllQuestions(); await accQcStart(); if (accMyYear() || TRIAL) setTimeout(accPrefetch, 5000); else setTimeout(accAskYear, 1500); }
+  if (QBANK.length === 0) { QBANK = loadAllQuestions(); await accQcStart(); if (accMyYear() || TRIAL) setTimeout(accPrefetch, 5000); else setTimeout(accAskYear, 300); }
   if (FLASHCARDS.length === 0) FLASHCARDS = loadAllFlashcards();
 }
 
@@ -2462,7 +2462,7 @@ function accPfNeed() {
 function accAskYear(force) {
   if (TRIAL || !MXQ_ACCT || (accMyYear() && !force) || document.getElementById('yrAsk')) return;
   const d = document.createElement('div'); d.id = 'yrAsk'; d.className = 'yr-ask';
-  d.innerHTML = '<div class="yr-card"><h3>Which year are you in?</h3><p>We save your year first, so it works with no internet. Everything else is saved after it.</p>' +
+  d.innerHTML = '<div class="yr-card"><h3>Which year are you in?</h3><p>Choose your year to continue. This is required, and it is saved first so the app works with no internet.</p>' +
     [['1', '1st Year'], ['2', '2nd Year'], ['3', '3rd Year'], ['4', '4th Year'], ['F', 'Final Year']].map(x => `<button class="yr-b" data-yr="${x[0]}">${x[1]}</button>`).join('') + '</div>';
   document.body.appendChild(d);
   d.addEventListener('click', e => { const b = e.target.closest('[data-yr]'); if (!b) return; lsSet('myyear', b.getAttribute('data-yr')); ACC_DIRTY = true; setTimeout(() => accSyncPush(true), 800); d.remove(); accPrefetch(); if (currentScreen === 'settings') { const s = document.getElementById('offSt'); if (s) s.innerHTML = accOffText(); } if (currentScreen === 'home') render(); });
@@ -2500,6 +2500,8 @@ function accOffText() {
 }
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-off]'); if (!a) return; e.preventDefault(); accPrefetch(); const t = document.getElementById('offSt'); if (t) { t.innerHTML = accOffText(); const iv = setInterval(() => { const x = document.getElementById('offSt'); if (!x) return clearInterval(iv); x.innerHTML = accOffText(); if (!ACC_PF.run) clearInterval(iv); }, 1500); } });
 window.addEventListener('online', () => setTimeout(accPrefetch, 3000));
+// the year question is required: if an account has no year, keep asking until they choose one (no way to close it)
+setInterval(() => { try { if (MXQ_ACCT && !TRIAL && !accMyYear() && !document.getElementById('yrAsk') && QBANK && QBANK.length) accAskYear(); } catch (e) {} }, 2000);
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-yrchg]'); if (!a) return; e.preventDefault(); accAskYear(true); });
 async function accDecrypt(buf, keyHex, aad, gz) {
   if (String.fromCharCode(buf[0], buf[1], buf[2], buf[3]) !== 'MXQ1') throw new Error('format');
