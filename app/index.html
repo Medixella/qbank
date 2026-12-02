@@ -695,6 +695,10 @@ html[data-theme=dark] body{background:#0b1620;color:var(--ink)}
 .pic-opt{display:flex;align-items:center;gap:14px;padding:13px;border-radius:16px;background:rgba(127,150,170,.12);margin-top:10px;font-weight:700;cursor:pointer}.pic-ic{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:21px}
 .pic-h2{font-weight:700;margin:16px 0 8px}.pic-av{display:flex;gap:10px;flex-wrap:wrap}.pic-a{width:54px;height:54px;border-radius:50%;overflow:hidden;padding:0;border:0;background:none;cursor:pointer}.pic-a.on{box-shadow:0 0 0 3px #14b8a6}
 .pic-err{color:#c0392b;font-size:13px;margin-top:10px;min-height:0}.pic-note{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:12px}
+
+.rr-wrap{margin:0 16px 14px}.rr-intro{font-size:13px;color:var(--ink-soft);margin:0 0 10px}.rr-g{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.rr-gh{background:#0F6E56;color:#fff;font-weight:800;font-size:13px;padding:9px 14px}.rr-i{padding:10px 14px 10px 12px;border-left:5px solid #1d9e75;border-top:1px solid var(--line)}.rr-i.no{border-left-color:#c0392b}.rr-g .rr-i:first-of-type{border-top:0}
+.rr-q{font-size:12.5px;color:var(--ink-soft);line-height:1.35}.rr-a{font-size:14.5px;color:var(--ink);margin-top:3px;line-height:1.4}.rr-a span{font-size:13.5px;color:var(--ink-soft)}.rr-pdf{width:100%;margin-top:4px}
 </style>
 <style id="mx-v6">
 /* ---- Home header (brand colours, faded) + welcome bar ---- */
@@ -4298,6 +4302,105 @@ function attachQuizEvents() {
   if (prevBtn) prevBtn.addEventListener('click', prevQuestion);
 }
 
+
+// ---------- Rapid revision sheet (end of every block / mock test) + Save as PDF ----------
+function rrClean(s) { if (!s) return ''; const t = document.createElement('textarea'); t.innerHTML = String(s).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ''); return t.value.replace(/\*\*|__/g, '').replace(/\s+/g, ' ').trim(); }
+function rrCut(s, n) { if (s.length <= n) return s; const c = s.slice(0, n), i = Math.max(c.lastIndexOf('. '), c.lastIndexOf('; ')); if (i > n * 0.5) return c.slice(0, i + 1); const j = c.lastIndexOf(' '); return c.slice(0, j > 0 ? j : n) + '…'; }
+function rrData() {
+  const g = {}, order = []; let n = 0, ok = 0;
+  session.questions.forEach(q => {
+    if (q.stub || !q.options || !session.submitted[q.id]) return;
+    const right = session.answers[q.id] === q.correct_letter; n++; if (right) ok++;
+    const key = q.subject + '||' + q.system + '||' + (q.topic || q.system);
+    if (!g[key]) { g[key] = { label: topicLabel(q), subject: q.subject, items: [] }; order.push(key); }
+    const ans = rrClean(q.options[q.correct_letter]);
+    const pearl = rrClean(q.take_home) ? rrCut(rrClean(q.take_home), 240) : rrCut(rrClean(q.why_correct), 200);
+    g[key].items.push({ q: rrCut(rrClean(q.stem), 130), a: ans, p: pearl, ok: right });
+  });
+  return { groups: order.map(k => g[k]).sort((a, b) => a.label.localeCompare(b.label)), n, ok };
+}
+function rrTitle() {
+  const qs = session.questions, subs = [...new Set(qs.map(q => q.subject))], sys = [...new Set(qs.map(q => q.system))];
+  const where = subs.length === 1 ? subs[0] + (sys.length <= 3 ? ' · ' + sys.join(', ') : ' · ' + sys.length + ' systems') : subs.slice(0, 4).join(', ') + (subs.length > 4 ? ' …' : '');
+  return { head: 'Rapid revision of this ' + (session.kind === 'mock' ? 'mock test' : 'block'), where };
+}
+function rapidHTML() {
+  const d = rrData(); if (!d.n) return '';
+  const t = rrTitle(), tag = it => it.p && it.p.toLowerCase() !== it.a.toLowerCase() && it.p.toLowerCase().indexOf(it.a.toLowerCase()) !== 0 ? ' <span>&mdash; ' + escapeHtml(it.p) + '</span>' : (it.p && it.p.toLowerCase().indexOf(it.a.toLowerCase()) === 0 ? ' <span>' + escapeHtml(it.p.slice(it.a.length)) + '</span>' : '');
+  let h = `<div class="section"><div class="section-title">Rapid revision</div></div><div class="rr-wrap"><div class="rr-intro"><b>${escapeHtml(t.where)}</b> &middot; ${d.n} question${d.n === 1 ? '' : 's'} answered. One line each: the question, then the answer.</div>`;
+  d.groups.forEach(gp => { h += `<div class="rr-g"><div class="rr-gh">${escapeHtml(gp.label)}</div>` + gp.items.map(it => `<div class="rr-i ${it.ok ? 'ok' : 'no'}"><div class="rr-q">${escapeHtml(it.q)}</div><div class="rr-a">&rarr; <b>${escapeHtml(it.a)}</b>${tag(it)}</div></div>`).join('') + '</div>'; });
+  return h + `<button class="btn-primary rr-pdf" id="rrPdfBtn">&#128196; Save as PDF</button></div>`;
+}
+function rrBuildPdf(pgs) {
+  const enc = new TextEncoder(), parts = [], offs = []; let off = 0;
+  const push = b => { const u = typeof b === 'string' ? enc.encode(b) : b; parts.push(u); off += u.length; };
+  const obj = (n, s) => { offs[n] = off; push(n + ' 0 obj\n' + s + '\nendobj\n'); };
+  const N = pgs.length, pw = 595.28, ph = 841.89;
+  push('%PDF-1.4\n%âãÏÓ\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + pgs.map((_, i) => (3 + 3 * i) + ' 0 R').join(' ') + '] /Count ' + N + ' >>');
+  pgs.forEach((p, i) => {
+    obj(3 + 3 * i, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${5 + 3 * i} 0 R >> >> /Contents ${4 + 3 * i} 0 R >>`);
+    const cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`; obj(4 + 3 * i, `<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);
+    offs[5 + 3 * i] = off; push(`${5 + 3 * i} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`); push(p.bytes); push('\nendstream\nendobj\n');
+  });
+  const xr = off, total = 3 + 3 * N;
+  push('xref\n0 ' + total + '\n0000000000 65535 f \n'); for (let n = 1; n < total; n++) push(String(offs[n]).padStart(10, '0') + ' 00000 n \n');
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function rrPdf() {
+  const d = rrData(), t = rrTitle(); if (!d.n) return;
+  const W = 1240, H = 1754, M = 90, F = 'Arial, Helvetica, sans-serif', pgs = [];
+  const logo = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = LOGO_URI; });
+  const who = (typeof mxqName === 'function' && mxqName()) || '';
+  const dateTxt = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  let c = null, x = null, y = 0, pn = 0;
+  const flush = () => { if (!c) return; const u = atob(c.toDataURL('image/jpeg', 0.86).split(',')[1]), b = new Uint8Array(u.length); for (let i = 0; i < u.length; i++) b[i] = u.charCodeAt(i); pgs.push({ bytes: b, w: W, h: H }); c = null; };
+  const wrap = (txt, font, maxW) => { x.font = font; const out = []; let line = ''; (txt || '').split(' ').forEach(w => { const tr = line ? line + ' ' + w : w; if (x.measureText(tr).width > maxW && line) { out.push(line); line = w; } else line = tr; }); if (line) out.push(line); return out; };
+  const newPage = () => {
+    flush(); c = document.createElement('canvas'); c.width = W; c.height = H; x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); pn++;
+    x.textBaseline = 'alphabetic';
+    if (pn === 1) {
+      if (logo) { const lh = 96, lw = lh * logo.width / logo.height; x.drawImage(logo, M, 64, lw, lh); }
+      x.fillStyle = '#5a6b78'; x.font = '24px ' + F; x.textAlign = 'right'; x.fillText(dateTxt, W - M, 120); x.textAlign = 'left';
+      x.fillStyle = '#14b8a6'; x.fillRect(M, 190, W - 2 * M, 6);
+      x.fillStyle = '#0F2A3F'; x.font = 'bold 56px ' + F; let yy = 270; wrap(t.head, 'bold 56px ' + F, W - 2 * M).forEach(l => { x.fillText(l, M, yy); yy += 66; });
+      x.fillStyle = '#0b7a6e'; wrap(t.where, 'bold 34px ' + F, W - 2 * M).forEach(l => { x.font = 'bold 34px ' + F; x.fillText(l, M, yy); yy += 44; });
+      x.fillStyle = '#5a6b78'; x.font = '26px ' + F; x.fillText(d.n + ' question' + (d.n === 1 ? '' : 's') + ' answered  ·  ' + Math.round(d.ok / d.n * 100) + '% correct  ·  green = right, red = missed', M, yy + 6);
+      y = yy + 60;
+    } else {
+      if (logo) { const lh = 44, lw = lh * logo.width / logo.height; x.drawImage(logo, M, 50, lw, lh); }
+      x.fillStyle = '#5a6b78'; x.font = '22px ' + F; x.textAlign = 'right'; x.fillText(t.head, W - M, 84); x.textAlign = 'left';
+      x.fillStyle = '#14b8a6'; x.fillRect(M, 112, W - 2 * M, 4); y = 160;
+    }
+    x.fillStyle = '#8a99a5'; x.font = '20px ' + F; x.fillText((who ? 'Prepared for ' + who + '  ·  ' : '') + 'Medixella Qbank  ·  medixella.github.io/qbank', M, H - 56); x.textAlign = 'right'; x.fillText('Page ' + pn, W - M, H - 56); x.textAlign = 'left';
+  };
+  newPage();
+  const LIM = H - 120;
+  for (const gp of d.groups) {
+    if (y + 52 + 110 > LIM) newPage();
+    x.fillStyle = '#0F6E56'; x.fillRect(M, y, W - 2 * M, 50); x.fillStyle = '#ffffff'; x.font = 'bold 26px ' + F; x.fillText(rrCut(gp.label, 90), M + 18, y + 34); y += 62;
+    for (const it of gp.items) {
+      const ql = wrap(it.q, '23px ' + F, W - 2 * M - 40), al = wrap('→ ' + it.a, 'bold 27px ' + F, W - 2 * M - 40);
+      const pearl = it.p && it.p.toLowerCase().indexOf(it.a.toLowerCase()) === 0 ? it.p.slice(it.a.length).replace(/^[\s.,;:\-–—]+/, '') : (it.p && it.p.toLowerCase() !== it.a.toLowerCase() ? it.p : '');
+      const pl = pearl ? wrap(pearl, '24px ' + F, W - 2 * M - 40) : [];
+      const h = ql.length * 30 + al.length * 36 + pl.length * 32 + 26;
+      if (y + h > LIM) { newPage(); }
+      x.fillStyle = it.ok ? '#1d9e75' : '#c0392b'; x.fillRect(M, y, 7, h - 10);
+      let yy = y + 24; x.fillStyle = '#6b7c88'; x.font = '23px ' + F; ql.forEach(l => { x.fillText(l, M + 28, yy); yy += 30; });
+      x.fillStyle = '#0F2A3F'; x.font = 'bold 27px ' + F; al.forEach(l => { x.fillText(l, M + 28, yy + 4); yy += 36; });
+      x.fillStyle = '#33444f'; x.font = '24px ' + F; pl.forEach(l => { x.fillText(l, M + 28, yy); yy += 32; });
+      y += h;
+    }
+    y += 14;
+  }
+  flush();
+  const blob = rrBuildPdf(pgs), url = URL.createObjectURL(blob), a = document.createElement('a');
+  const slug = (t.where || 'block').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+  a.href = url; a.download = 'Medixella_Rapid_Revision_' + slug + '_' + new Date().toISOString().slice(0, 10) + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return pgs.length;
+}
 function resultsHTML() {
   const total = session.questions.length;
   const correct = session.questions.filter(q => session.answers[q.id] === q.correct_letter && session.submitted[q.id]).length;
@@ -4327,6 +4430,7 @@ function resultsHTML() {
 
   if (session.kind === 'mock') html += mockPerformanceHTML(correct, answered, total);
   html += wrongTopicsHTML();
+  html += rapidHTML();
   html += `<div class="section"><div class="section-title">Review ${session.kind === 'mock' ? 'this test' : 'this block'}</div></div>`;
   html += `<div class="review-list">`;
   session.questions.forEach((q, i) => {
@@ -4393,6 +4497,7 @@ async function practiceTopic(key) {
 
 function attachResultsEvents() {
   const rw = document.getElementById('redoWrongBtn'); if (rw) rw.addEventListener('click', redoWrong);
+  const rpb = document.getElementById('rrPdfBtn'); if (rpb) rpb.addEventListener('click', async () => { const o = rpb.innerHTML; rpb.disabled = true; rpb.textContent = 'Preparing your PDF...'; try { await rrPdf(); } catch (e) { mxqToast('The PDF could not be made. Please try again.'); } rpb.disabled = false; rpb.innerHTML = o; });
   document.querySelectorAll('[data-practice]').forEach(el => el.addEventListener('click', () => practiceTopic(el.getAttribute('data-practice'))));
   document.getElementById('doneBtn').addEventListener('click', () => { stopTimer(); session = null; homeGroup = null; goHome(); });
   document.querySelectorAll('[data-review]').forEach(el => {
@@ -4800,6 +4905,7 @@ const NEWS = [
   { id: 'n48', kind: 'study', date: '29 Nov 2026', title: 'Daily limit is now 1,500 questions', body: 'You can now answer up to 1,500 new questions a day. In Settings, your own daily goal can be set anywhere from 1 to 1,500.' },
   { id: 'n49', kind: 'study', date: '2 Dec 2026', title: 'Choose your Daily 10', body: 'Your Daily 10 now comes from your own year. In Settings > Daily 10 you can pick which years and which subjects it uses.' },
   { id: 'n50', kind: 'study', date: '2 Dec 2026', title: 'Add your profile picture', body: 'In Settings > My info you can add a profile picture: take a photo, choose one from your gallery, or pick an avatar. It shows beside your name on Home and on the Leaderboard.' },
+  { id: 'n51', kind: 'study', date: '2 Dec 2026', title: 'Rapid revision after every block', body: 'When you finish a block or a mock test, a Rapid revision sheet now appears: one line per question with its answer. Tap Save as PDF to keep it, with the Medixella logo on the first page.' },
 ];
 function newsSeen() { try { return JSON.parse(lsGet('newsSeen') || 'null'); } catch (e) { return null; } }
 function newsMark() { try { lsSet('newsSeen', JSON.stringify(NEWS.map(n => n.id))); } catch (e) {} }
