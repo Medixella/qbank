@@ -1958,7 +1958,7 @@ async function getLocalStats() {
   if (raw) {
     try { statsCache = JSON.parse(raw); } catch (e) { statsCache = null; }
   }
-  if (!statsCache) statsCache = { attempts: {}, flagged: {}, sessions: [], streak: { current: 0, longest: 0, lastActiveDate: null } };
+  if (!statsCache) { const dflt = { attempts: {}, flagged: {}, sessions: [], streak: { current: 0, longest: 0, lastActiveDate: null } }; if (!userName) return dflt; statsCache = dflt; }
   if (!statsCache.streak) statsCache.streak = { current: 0, longest: 0, lastActiveDate: null };
   return statsCache;
 }
@@ -2410,7 +2410,9 @@ async function accSyncPull() {
 async function accInfo() {
   // small summary the admin page shows for this student (name, year, how many questions solved, progress)
   try {
-    const st = await getLocalStats(), at = st.attempts || {}, by = {}; let solved = 0, correct = 0;
+    // read the saved stats directly: never go through getLocalStats() here (it caches, and this runs before the name is known)
+    const sk = Object.keys(localStorage).find(k => k.indexOf(LSP + 'priv:mystats:') === 0 && k.indexOf('_st:') < 0); if (!sk) return null;
+    const st = JSON.parse(localStorage.getItem(sk)), at = st.attempts || {}, by = {}; let solved = 0, correct = 0;
     const subj = {}; (QBANK || []).forEach(q => { subj[q.id] = q.subject; });
     for (const id in at) {
       const a = at[id]; if (!a || !(a.seen > 0)) continue;
