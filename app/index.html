@@ -3357,9 +3357,28 @@ function mockSetupHTML() {
           }
         }
       } else {
+        if (yr === 'Final Year MBBS') html += `<div class="chip-actions" style="width:100%;gap:8px"><div class="chip ${mock.view !== 'module' ? 'selected' : ''}" data-mview="paper">Paper-wise (M1 / M2)</div><div class="chip ${mock.view === 'module' ? 'selected' : ''}" data-mview="module">Module-wise</div></div>`;
+        const paperBlocks = [];
         for (const d of ds) {
+          if (yr === 'Final Year MBBS' && mock.view !== 'module' && FINAL_PAPERS[d.subject] && d.only) {
+            const all = deckSysList(d), p1 = FINAL_PAPERS[d.subject].p1;
+            const a = all.filter(x => p1.includes(x.name)), b = all.filter(x => !p1.includes(x.name));
+            const sc = d.subject === 'Medicine' ? ['M1', 'M2', 'Medical Units I & II', 'Medical Units III & IV + allied (Pulmonology, Gastroenterology)'] : ['S1', 'S2', 'Surgical Units I & II', 'Surgical Units III & IV'];
+            paperBlocks.push([d.subject, a, sc[0], 'Paper 1', sc[2]], [d.subject, b, sc[1], 'Paper 2', sc[3]]);
+          } else paperBlocks.push([d.subject, null]);
+        }
+        for (const pb of paperBlocks) {
+          const d = ds.find(x => x.subject === pb[0]);
+          if (pb[1]) {
+            const sl = pb[1], ks = sl.map(x => 'Y|' + d.subject + '|' + x.name), c = sumKeys(ks); if (!c) continue;
+            html += `<div class="section-title" style="width:100%;padding:6px 2px 0;font-size:13px">${escapeHtml(d.subject)} &middot; ${pb[3]} (${pb[2]})<div style="font-weight:400;font-size:11.5px;color:var(--ink-soft)">${escapeHtml(pb[4])}</div></div>`;
+            html += `<div class="chip ${allSel(ks, false) ? 'selected' : ''}" data-mkeys="${keysOf(ks)}">Entire ${escapeHtml(d.subject)} ${pb[3]} (${pb[2]}) <span class="cnt">${c}</span></div>`;
+            html += sysChips(d.subject, sl, false);
+            continue;
+          }
           const sl = deckSysList(d), sk = 'S|' + d.subject;
-          html += `<div class="section-title" style="width:100%;padding:6px 2px 0;font-size:13px">${escapeHtml(d.subject)}</div>`;
+          const ogl = yr === 'Final Year MBBS' && mock.view !== 'module' && OG_PAPER[d.subject] ? ' &middot; ' + OG_PAPER[d.subject] : '';
+          html += `<div class="section-title" style="width:100%;padding:6px 2px 0;font-size:13px">${escapeHtml(d.subject)}${ogl}</div>`;
           if (d.only) {
             const ks = sl.map(x => 'Y|' + d.subject + '|' + x.name), c = sumKeys(ks);
             html += `<div class="chip ${allSel(ks, false) ? 'selected' : ''}" data-mkeys="${keysOf(ks)}">Entire ${escapeHtml(d.subject)} (${escapeHtml(yr.replace(' MBBS', ''))}) <span class="cnt">${c}</span></div>`;
@@ -3397,6 +3416,7 @@ function attachMockSetupEvents() {
   ms.addEventListener('keydown', e => { if (e.key === 'Enter') ms.blur(); });
   const mc = document.getElementById('mClear'); if (mc) mc.addEventListener('click', () => { mock.query = ''; mock.count = 0; render(); });
   document.getElementById('mClearSel').addEventListener('click', () => { mock.sel = {}; mock.count = 0; render(); });
+  document.querySelectorAll('[data-mview]').forEach(el => el.addEventListener('click', () => { mock.view = el.getAttribute('data-mview'); render(); }));
   document.querySelectorAll('[data-macc]').forEach(el => el.addEventListener('click', () => { const k = el.getAttribute('data-macc'); mock.open[k] = !mock.open[k]; render(); }));
   document.querySelectorAll('[data-mtop]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); const k = el.getAttribute('data-mtop'); mock.topOpen[k] = !mock.topOpen[k]; render(); }));
   document.querySelectorAll('[data-mkeys]').forEach(el => el.addEventListener('click', () => {
@@ -3714,6 +3734,11 @@ function homeHTML() {
 const M4_MED = ['Cardiology', 'Neurology & stroke', 'Psychiatry', 'Nephrology', 'Dermatology', 'Pulmonology', 'Gastroenterology'];
 const M4_MED_ONLY = ['Cardiology', 'Neurology & stroke', 'Psychiatry', 'Nephrology', 'Dermatology'];
 const M4_SURG = ['Orthopaedics & trauma', 'Neurosurgery', 'Urology', 'Plastic surgery & burns'];
+const FINAL_PAPERS = {
+  Medicine: { p1: ['Blood', 'Haematological malignancy', 'Endocrine & metabolic', 'Genetic & geriatric', 'Multisystem & liver diseases'] },
+  Surgery: { p1: ['Perioperative care', 'Upper GI', 'Vascular & lymphatic', 'Trauma & shock', 'Hepatobiliary, pancreas & spleen', 'Hernia, testis & scrotum'] }
+};
+const OG_PAPER = { Obstetrics: 'Paper 1 (OG1)', Gynaecology: 'Paper 2 (OG2)' };
 const YEAR_DECKS = ['First Year MBBS', 'Second Year MBBS', 'Third Year MBBS', 'Fourth Year MBBS', 'Final Year MBBS'];
 function deckSubjects(deck) {
   const names = sub => (MANIFEST[sub] || []).map(x => x.name);
@@ -4915,6 +4940,7 @@ const NEWS = [
   { id: 'n51', kind: 'study', date: '2 Dec 2026', title: 'Rapid revision after every block', body: 'When you finish a block or a mock test, a Rapid revision sheet now appears: one line per question with its answer. Tap Save as PDF to keep it, with the Medixella logo on the first page.' },
   { id: 'n52', kind: 'content', date: '3 Dec 2026', title: 'Ophthalmology: new questions and Anki deck', body: 'Ophthalmology now has 325 new past-paper questions with book-page sources, and a full Ophthalmology Anki deck (1,005 cards with pictures). Find it in Flashcards > Ophthalmology.' },
   { id: 'n53', kind: 'content', date: '3 Dec 2026', title: 'Forensic Medicine: 37 new questions from Annual 2023 (21LM)', body: 'Forensic Medicine now has 37 more past-paper questions from the Third Professional Annual 2023 paper (class 21LM). Every question from that paper now shows the exam, the year and the page in its source.' },
+  { id: 'n54', kind: 'content', date: '3 Dec 2026', title: 'Mock Test: Final Year by paper or by module', body: 'In Mock Test > Final Year MBBS you can now choose Paper-wise or Module-wise. Paper-wise splits Medicine into M1 and M2, Surgery into S1 and S2, and Obstetrics and Gynaecology into Paper 1 and Paper 2.' },
 ];
 function newsSeen() { try { return JSON.parse(lsGet('newsSeen') || 'null'); } catch (e) { return null; } }
 function newsMark() { try { lsSet('newsSeen', JSON.stringify(NEWS.map(n => n.id))); } catch (e) {} }
