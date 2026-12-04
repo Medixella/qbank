@@ -2243,8 +2243,45 @@ async function accHandleEmailLink() {
   } catch (e) { lsSet('aerr', 'That sign-in link did not work (it may be old or already used). Ask for a new one.'); }
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
 }
-function accLogout() {
+// ---- one device, several Gmails: personal data belongs to ONE account and never leaks into another ----
+const ACC_PERSONAL_RE = /^(_st:|priv:|blocks|hl|qn:|ln:|goal$|exam$|name|lb:|uni$|year$|myyear$|d10|pic|rank$|seen$|newsSeen$|hidenote$|fyf$|ai|owner$|ext$)/;
+let ACC_NOSYNC = false;
+function accWipePersonal() {
+  try {
+    const gone = [];
+    for (let i = 0; i < localStorage.length; i++) { const full = localStorage.key(i); if (full && full.indexOf(LSP) === 0 && ACC_PERSONAL_RE.test(full.slice(LSP.length))) gone.push(full); }
+    gone.forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+  statsCache = null; ACC_DIRTY = false;
+  try { FYF = { b: [], t: [], p: [] }; } catch (e) {}
+}
+async function accFetchRemote() {
+  try {
+    const au = await accLoadFb(), u = au.currentUser || await accUser(au); if (!u || !navigator.onLine) return null;
+    const r = await accCall('sync/get', { idToken: await u.getIdToken(), deviceId: mxqDeviceId() });
+    return (r.state === 'ok' && r.blob) ? JSON.parse(r.blob) : null;
+  } catch (e) { return null; }
+}
+// Runs right after a successful login, before anything is read from or sent to the cloud.
+async function accOwnerGuard() {
+  try {
+    const au = await accLoadFb(), u = au.currentUser || await accUser(au);
+    const id = (u && u.uid) || ('e:' + (lsGet('aemail') || '')); if (!id || id === 'e:') return;
+    const owner = lsGet('owner');
+    if (owner && owner !== id) accWipePersonal();                       // a different Gmail: the previous person's data goes
+    else if (!owner) {                                                  // older data with no owner stamp: compare with this account's cloud copy
+      const ln = (lsGet('name') || '').trim();
+      if (ln) { const rm = await accFetchRemote(); const rn = rm && rm.name && typeof rm.name.v === 'string' ? rm.name.v.trim() : ''; if (rn && rn !== ln) accWipePersonal(); }
+    }
+    localStorage.setItem(LSP + 'owner', id);
+  } catch (e) {}
+}
+async function accLogout() {
+  try { if (MXQ_ACCT && navigator.onLine) await Promise.race([accSyncPush(true), new Promise(r => setTimeout(r, 5000))]); } catch (e) {}
+  const saved = !ACC_DIRTY;                                              // everything is already in this account's cloud copy
+  ACC_NOSYNC = true; MXQ_ACCT = null; MXQ_ACCT_L = null;
   accClear(); lsSet('aemail', '');
+  if (saved) accWipePersonal();                                          // not saved yet (offline)? keep it: the owner check cleans it up at the next login
   accLoadFb().then(a => a.signOut()).catch(() => {}).finally(() => { MXQ_ACCT = null; MXQ_ACCT_L = null; MXQ_DATA_READY = false; location.replace(MX_HOME); });
 }
 function accHexBytes(h) { const o = new Uint8Array(h.length / 2); for (let i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16); return o; }
@@ -2453,7 +2490,7 @@ async function accInfo() {
   } catch (e) { return null; }
 }
 async function accSyncPush(force) {
-  if (!MXQ_ACCT || !navigator.onLine || ACC_PUSHING || (!ACC_DIRTY && !force)) return;
+  if (ACC_NOSYNC || !MXQ_ACCT || !navigator.onLine || ACC_PUSHING || (!ACC_DIRTY && !force)) return;
   ACC_PUSHING = true;
   try {
     const au = await accLoadFb(), u = au.currentUser; if (!u) return;
@@ -2831,6 +2868,7 @@ async function init() {
     if (g.state !== 'ok') { showAccount(g); return; }
     ACC_REVOKED = false; MXQ_ACCT = g;
     MXQ_ACCT_L = { acct: true, exp: g.lease && g.lease.x ? 1 : 0, expStr: (g.lease && g.lease.x) || '', ids: [], wraps: [] };
+    await accOwnerGuard();
     await Promise.race([accSyncPull(), new Promise(r => setTimeout(r, 6000))]); accSyncStart();
     accWatermark();
   }
