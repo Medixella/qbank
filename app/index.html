@@ -3884,14 +3884,16 @@ function fyBarHTML(base, label, sc) {
   const total = base.length; let shown = 0; for (const q of base) if (fyOk(q)) shown++;
   let h = `<div class="fy-bar"><div class="fy-head"><div><b>Which papers?</b><span>${escapeHtml(label || FY_LABEL[sc])}</span></div><button class="fy-all ${fyActive(sc) ? '' : 'on'}" data-fyall="${sc}">All questions</button></div>`;
   for (const G of fyGroups(sc)) {
-    let row = '';
+    let row = '', hideSrc = false;
     for (const [c, name] of G.chips) {
       let n = 0, tot = 0;
       for (const q of base) { if (!fyGroupOk(q, G.g, [c])) continue; tot++; if (fyOk(q, G.g)) n++; }
       if (!tot) continue;
+      if (c === 'sSG' && tot <= 1) { hideSrc = true; const _i = st[G.g].indexOf(c); if (_i >= 0) { st[G.g].splice(_i, 1); fySave(); } continue; } // too few Survival Guide questions here: hide the option until more arrive
       const on = st[G.g].includes(c);
       row += `<button class="fy-chip ${on ? 'on' : ''} ${(!n && !on) ? 'zero' : ''}" data-fy="${sc}:${G.g}:${c}">${on ? '<i>&#10003;</i>' : ''}${escapeHtml(name)}<small>${n}</small></button>`;
     }
+    if (hideSrc && G.g === 'o') row = '';
     if (row) h += `<div class="fy-row"><span class="fy-lab">${G.title}</span><div class="fy-chips">${row}</div></div>`;
   }
   h += `<div class="fy-sum"><span>${fyActive(sc) ? `Showing <b>${shown.toLocaleString()}</b> of ${total.toLocaleString()} questions` : `All <b>${total.toLocaleString()}</b> questions &middot; tap to narrow down`}</span>${fyActive(sc) ? `<button class="fy-reset" data-fyall="${sc}">Clear</button>` : ''}</div></div>`;
