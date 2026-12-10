@@ -2052,7 +2052,7 @@ function mxqEnv() {
   const ua = navigator.userAgent || '';
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const standalone = (window.navigator.standalone === true) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-  const inApp = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|Snapchat|Telegram|MicroMessenger|; wv\)/.test(ua) || (ios && !/Safari\//.test(ua) && !standalone);
+  const inApp = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|Snapchat|Telegram|MicroMessenger|TikTok|musical_ly|Twitter|LinkedInApp|GSA\/|; wv\)/.test(ua) || (ios && !/Safari\//.test(ua) && !standalone);
   return { ios, standalone, inApp, file: location.protocol === 'file:' };
 }
 function mxqNoticeHTML() {
@@ -2191,7 +2191,8 @@ function accLoadFb() {
   ACC_FB = (async () => {
     if (!window.firebase) { await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js'); await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js'); }
     if (!firebase.apps.length) firebase.initializeApp(FB_CFG);
-    return firebase.auth();
+    const _au = firebase.auth(); try { await _au.getRedirectResult(); } catch (e) {}
+    return _au;
   })();
   ACC_FB.catch(() => { ACC_FB = null; });
   return ACC_FB;
@@ -2333,7 +2334,7 @@ function showAccount(st) {
     if (st.state === 'needonline') { title = 'Connect to the internet'; sub = 'Medixella needs to check your account again. Connect once, then tap Try again. After that it works offline.'; body = '<button class="lock-btn main" id="accRetry">Try again</button>' + out; }
     else {
       const err = lsGet('aerr'); lsSet('aerr', '');
-      body = (env.inApp ? '<div class="env-note warn"><b>Google sign-in does not work inside this app.</b> Open this page in Chrome or Safari, then tap Continue with Google.</div>' : '<button class="lock-btn main" id="accGoogle" style="margin-bottom:10px">Continue with Google</button>') +
+      body = (env.inApp ? '<div class="env-note warn"><b>Google blocks sign-in inside this app.</b> ' + (/android/i.test(navigator.userAgent) ? 'Tap the button below to open Medixella in Chrome. Then tap Continue with Google.' : 'Tap Copy link, open Safari, paste it in the address bar, then tap Continue with Google.') + '</div>' + (/android/i.test(navigator.userAgent) ? '<button class="lock-btn main" id="accChrome" style="margin-bottom:10px">Open in Chrome</button>' : '') + '<button class="lock-btn ' + (/android/i.test(navigator.userAgent) ? 'ghost' : 'main') + '" id="accCopyLink" style="margin-bottom:10px">Copy link</button>' : '<button class="lock-btn main" id="accGoogle" style="margin-bottom:10px">Continue with Google</button>') +
         '<div class="lock-err" id="accErr">' + (err || '') + '</div>' +
         (lsGet('aemail') ? '' : '<div class="lock-sub" style="margin-top:16px;text-align:center">New here? Try it first, no log-in needed.</div><a class="lock-btn main" href="https://medixella.github.io/qbank/trial/" style="display:block;box-sizing:border-box;width:100%;max-width:340px;margin:8px auto 0;text-align:center;text-decoration:none">Start your 1-day free trial</a><div class="lock-sub" style="font-size:12px;margin-top:6px">One free trial per person. Already paid? Log in above.</div>');
     }
@@ -2377,10 +2378,24 @@ function showAccount(st) {
   }
   on('payBtn', () => { const b = $('payBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; });
   on('payCopy', () => { try { navigator.clipboard.writeText('03151570478'); $('payCopy').textContent = 'Copied'; } catch (e) { $('payCopy').textContent = '03151570478'; } });
+  on('accChrome', () => { const u = location.href.split('#')[0]; const p = u.replace(/^https?:\/\//, ''); location.href = 'intent://' + p + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(u) + ';end'; });
+  on('accCopyLink', async () => { const u = location.href.split('#')[0]; let ok = false; try { await navigator.clipboard.writeText(u); ok = true; } catch (e) { try { const t = document.createElement('textarea'); t.value = u; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e2) {} } err(ok ? '' : ''); const b = $('accCopyLink'); if (b) b.textContent = ok ? 'Link copied. Now open your browser and paste it.' : u; });
   on('accGoogle', async () => {
     err('');
-    try { const a = await accLoadFb(); await a.signInWithPopup(new firebase.auth.GoogleAuthProvider()); init(); }
-    catch (e) { err(e && e.code === 'auth/popup-closed-by-user' ? '' : 'Google sign-in did not open. Use the email link below instead.'); }
+    if (!navigator.onLine) { err('No internet. Connect to Wi-Fi or mobile data, then try again.'); return; }
+    let a; try { a = await accLoadFb(); } catch (e) { err('Could not reach Google. Check your internet, turn off any VPN, then try again.'); return; }
+    const prov = new firebase.auth.GoogleAuthProvider();
+    try { await a.signInWithPopup(prov); init(); }
+    catch (e) {
+      const c = (e && e.code) || '';
+      if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return;
+      if (c === 'auth/network-request-failed') { err('Internet problem. Check your connection, turn off any VPN, then try again.'); return; }
+      if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment' || c === 'auth/web-storage-unsupported' || !c) {
+        err('Opening Google in this window...');
+        try { await a.signInWithRedirect(prov); return; } catch (e2) {}
+      }
+      err('Google sign-in could not open. Open this page in Chrome (or Safari), check your internet, and try again. If it still fails, message us on Instagram.');
+    }
   });
   on('accSwap', async () => {
     const r = document.querySelector('input[name=accRm]:checked'); if (!r) return;
