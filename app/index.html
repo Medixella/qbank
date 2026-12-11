@@ -4250,7 +4250,7 @@ function fyBarHTML(base, label, sc) {
       if (!tot) continue;
       if (c === 'sSG' && tot <= 1) { hideSrc = true; const _i = st[G.g].indexOf(c); if (_i >= 0) { st[G.g].splice(_i, 1); fySave(); } continue; } // too few Survival Guide questions here: hide the option until more arrive
       const on = st[G.g].includes(c);
-      const gold = c === 'b21' && G.g === 'b' && base.some(q => fyTags(q).has('n21'));
+      const gold = false;   // golden NEW mark retired: 21LM is a normal filter chip
       const chip = `<button class="fy-chip ${gold ? 'gold' : ''} ${on ? 'on' : ''} ${(!n && !on) ? 'zero' : ''}" data-fy="${sc}:${G.g}:${c}">${on ? '<i>&#10003;</i>' : ''}${escapeHtml(name)}<small>${n}</small>${gold ? '<em class="fy-new">NEW</em>' : ''}</button>`;
       if (gold) row = chip + row; else row += chip;
     }
