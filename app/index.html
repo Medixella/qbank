@@ -3116,7 +3116,7 @@ html[data-theme=dark] .os-ai{background:#12403f;color:#d7f3ee}
 function ospeIsNew() { return Date.now() < OS_NEW_UNTIL; }
 async function ospeLoad() {
   if (OSPE) return OSPE;
-  if (TRIAL) { if (typeof trLockedModal === 'function') trLockedModal('OSPE pictures'); return null; }
+  if (TRIAL) { if (typeof trLockedModal === 'function') trLockedModal('OSPE'); return null; }
   try {
     let plain;
     if (typeof MXQ_ACCT !== 'undefined' && MXQ_ACCT) {
@@ -3128,7 +3128,7 @@ async function ospeLoad() {
     } else { plain = await mxqLegPiece('ospe'); if (!plain) throw new Error('leg'); }
     OSPE = JSON.parse(new TextDecoder().decode(await mxqGunzip(plain))).st;
     return OSPE;
-  } catch (e) { mxqToast(navigator.onLine ? 'Could not open the OSPE pictures. Try again' : 'Connect to the internet once to open the OSPE pictures'); return null; }
+  } catch (e) { mxqToast(navigator.onLine ? 'Could not open the OSPE. Try again' : 'Connect to the internet once to open the OSPE'); return null; }
 }
 async function goOspe() {
   mxqToast('Opening OSPE…');
@@ -3164,7 +3164,7 @@ function ospeHTML() {
   const chs = []; st.forEach(x => { let c = chs.find(y => y[0] === x.ch); if (!c) chs.push(c = [x.ch, 0]); c[1]++; });
   const nF = st.filter(x => osFl[x.id]).length, list = osList(), shown = list.slice(0, osS.lim);
   let h = `<div class="topbar"><button class="back" id="osBack">&#8592;</button><div class="brand">Ophthalmology &middot; OSPE</div></div><div class="os-wrap">`;
-  h += `<div class="os-hd"><h2>OSPE pictures</h2><p>${st.length} stations &middot; ${st.reduce((a, x) => a + x.qs.length, 0)} questions &middot; ${done} marked &ldquo;I knew it&rdquo;</p><div class="os-act"><button class="os-btn p" id="osMockBtn">&#9201; OSPE mock</button><button class="os-btn ${osS.revealAll ? 'on' : ''}" id="osAll">${osS.revealAll ? 'Hide all answers' : 'Show all answers'}</button></div></div>`;
+  h += `<div class="os-hd"><h2>OSPE</h2><p>${st.length} stations &middot; ${st.reduce((a, x) => a + x.qs.length, 0)} questions &middot; ${done} marked &ldquo;I knew it&rdquo;</p><div class="os-act"><button class="os-btn p" id="osMockBtn">&#9201; OSPE mock</button><button class="os-btn ${osS.revealAll ? 'on' : ''}" id="osAll">${osS.revealAll ? 'Hide all answers' : 'Show all answers'}</button></div></div>`;
   if (osS.banner) h += `<div class="os-ban">${escapeHtml(osS.banner)} <button class="link-btn" id="osCl" style="margin-left:6px">Show all stations</button></div>`;
   if (!osS.set) h += `<div class="os-chips"><button class="os-chip ${osS.ch === 'All' ? 'on' : ''}" data-ch="All">All<b>${st.length}</b></button>${nF ? `<button class="os-chip ${osS.ch === 'Flagged' ? 'on' : ''}" data-ch="Flagged">&#9873; Flagged<b>${nF}</b></button>` : ''}${chs.map(c => `<button class="os-chip ${osS.ch === c[0] ? 'on' : ''}" data-ch="${escapeHtml(c[0])}">${escapeHtml(c[0])}<b>${c[1]}</b></button>`).join('')}</div>`;
   h += shown.map((x, i) => osStationHTML(x, i + 1)).join('');
@@ -4281,7 +4281,7 @@ function lumhsCardsHTML(stats) {
     const d = deckSubjects(deck).find(x => x.subject === 'Ophthalmology') || { subject: 'Ophthalmology', only: null };
     const c = deckCount(d);
     h += card('surg', '&#128065;', 'MCQs', `${c} questions &middot; ${deckSysList(d).length} chapters`, c, `data-subject="Ophthalmology"${d.only ? ` data-only="${escapeHtml(JSON.stringify(d.only))}"` : ''}`, covered('Ophthalmology', d.only));
-    h += card('peds', '&#128444;', 'OSPE pictures' + (ospeIsNew() ? '<span class="os-newtag">NEW</span>' : ''), '113 picture stations &middot; 434 questions &middot; tap to reveal answers', 0, 'data-ospe="1"', null).replace('<h3>OSPE pictures&lt;span class=&quot;os-newtag&quot;&gt;NEW&lt;/span&gt;</h3>', '<h3>OSPE pictures<span class="os-newtag">NEW</span></h3>');
+    h += card('peds', '&#128444;', 'OSPE' + (ospeIsNew() ? '<span class="os-newtag">NEW</span>' : ''), '113 picture stations &middot; 434 questions &middot; tap to reveal answers', 0, 'data-ospe="1"', null).replace('<h3>OSPE&lt;span class=&quot;os-newtag&quot;&gt;NEW&lt;/span&gt;</h3>', '<h3>OSPE<span class="os-newtag">NEW</span></h3>');
     return h;
   }
   if (parts[2] === 'Practice Bank') {
@@ -5497,7 +5497,7 @@ const NEWS = [
   { id: 'n64', kind: 'content', date: '10 Dec 2026', title: '24LM CVS and Respiratory Annual 2025 added', body: 'The 24LM CVS and Respiratory Annual Exam 2025 questions are now in First Year (CVS and Respiratory). Open First Year, choose Which papers, then Batch 24LM or Year 2025. We checked every answer against the books.' },
   { id: 'n65', kind: 'content', date: '10 Dec 2026', title: '2nd Year 23LM and 1st Year 24LM annual papers added', body: 'We added the 23LM 2nd Year Annual (Renal and Reproductive) and the 24LM 1st Year MSK Annual 2025 questions. Open Which papers, then pick the batch (23LM or 24LM) or Annual exams.' },
   { id: 'n66', silent: true, kind: 'content', date: '11 Dec 2026', title: 'New: Practice Bank (extra questions, not past papers)', body: 'Final Year now has a Practice Bank below the past papers: 513 new exam-style Medicine and Surgery questions, written by Medixella and checked, with Easy, Medium and Hard levels, trick questions and big case scenarios. Open Final Year, then Practice Bank. It works like the rest of the Qbank: notes, highlighter, flags and statistics.' },
-  { id: 'n67', silent: true, kind: 'content', date: '11 Dec 2026', title: 'New: Ophthalmology OSPE pictures', body: 'Fourth Year, Ophthalmology now opens with two cards: MCQs and OSPE pictures. OSPE has 113 picture stations with 434 questions in 15 chapters. Tap Reveal answer to slide the answer down. You can flag, add notes, highlight and try a timed OSPE mock.' },
+  { id: 'n67', silent: true, kind: 'content', date: '11 Dec 2026', title: 'New: Ophthalmology OSPE', body: 'Fourth Year, Ophthalmology now opens with two cards: MCQs and OSPE. OSPE has 113 picture stations with 434 questions in 15 chapters. Tap Reveal answer to slide the answer down. You can flag, add notes, highlight and try a timed OSPE mock.' },
 ];
 function newsSeen() { try { return JSON.parse(lsGet('newsSeen') || 'null'); } catch (e) { return null; } }
 function newsMark() { try { lsSet('newsSeen', JSON.stringify(NEWS.map(n => n.id))); } catch (e) {} }
