@@ -7,6 +7,7 @@ const CACHE = 'mxq-app-v1', DCACHE = 'mxq-data-v1';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./']).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
 const DATA_RE = /\/data\.[0-9a-f]{12}\.bin$/;
+const OSPE_RE = /\/ospe\.[0-9a-f]{12}\.bin$/;
 const META_RE = /\/meta\.[0-9a-f]{12}\.bin$/;      // account build: small file of empty question stubs, lessons, flashcards
 async function refreshPage(r, c) {
   const res = await fetch(r.url.split('#')[0], { cache: 'no-cache' }).catch(() => null);
@@ -32,7 +33,7 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;
   if (/status\.json$/.test(u.pathname)) return;           // subscription status must stay live
-  if (DATA_RE.test(u.pathname) || META_RE.test(u.pathname)) {
+  if (DATA_RE.test(u.pathname) || META_RE.test(u.pathname) || OSPE_RE.test(u.pathname)) {
     const pre = u.pathname.split('/').pop().split('.')[0] + '.';   // data. / meta. / trial.: each keeps only its newest copy
     e.respondWith(caches.open(DCACHE).then(async c => {
       const hit = await c.match(r.url); if (hit) return hit;
