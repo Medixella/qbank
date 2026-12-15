@@ -119,7 +119,7 @@ function infoPanel(a){const i=a.info;
 function render(){
   const A=DATA.accounts,cnt=k=>A.filter(a=>status(a)[0]===k).length;
   let h='<div class="card"><div class="row"><b>Add or activate by email</b></div><div class="row" style="margin-top:8px"><input id="ne" type="email" placeholder="student@gmail.com" style="flex:1;min-width:200px"><input id="nd" type="date"><button id="na">Activate</button></div><div class="mut" style="margin-top:6px">Leave the date empty for no end date. If the student signs up later, they are active straight away.</div></div>';
-  h+='<div class="tabs">'+[['pending','Waiting ('+cnt('Waiting')+')'],['active','Active ('+cnt('Active')+')'],['all','All ('+A.length+')'],['proxy','Proxy ('+A.filter(x=>x.proxy).length+')'],['flags','Warnings ('+DATA.flags.length+')'],['audit','Log']].map(t=>'<button data-t="'+t[0]+'" class="'+(TAB===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>';
+  h+='<div class="tabs">'+[['pending','Waiting ('+cnt('Waiting')+')'],['active','Active ('+cnt('Active')+')'],['expired','Expired ('+cnt('Expired')+')'],['all','All ('+A.length+')'],['proxy','Proxy ('+A.filter(x=>x.proxy).length+')'],['flags','Warnings ('+DATA.flags.length+')'],['audit','Log']].map(t=>'<button data-t="'+t[0]+'" class="'+(TAB===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>';
   if(TAB==='flags'){const F=DATA.flags,by={};F.forEach(f=>{by[f.email]=(by[f.email]||0)+1});
     h+='<div class="card"><div class="mut" style="margin-bottom:8px">Each line says who it was and what they did. A web app cannot tell when someone takes a screenshot, so screenshots are not listed. Warnings come from how many questions or PDFs an account asks for.</div>'+
     (F.length?'<div class="mut" style="margin-bottom:8px"><b>Warnings per student:</b> '+Object.entries(by).sort((x,y)=>y[1]-x[1]).map(x=>esc(nameOf(x[0])||x[0])+' ('+x[1]+')').join(' · ')+'</div>':'')+
@@ -130,7 +130,8 @@ function render(){
     const act_=A.filter(a=>status(a)[0]==='Active'),yc=k=>act_.filter(a=>(yr(a)||'-')===k).length;
     h+='<div class="card"><div class="mut" style="margin-bottom:6px"><b>Active students by year</b> (tap to filter)</div><div class="row">'+[['all','All ('+act_.length+')'],['1','1st Year ('+yc('1')+')'],['2','2nd Year ('+yc('2')+')'],['3','3rd Year ('+yc('3')+')'],['4','4th Year ('+yc('4')+')'],['F','Final Year ('+yc('F')+')'],['-','Not set ('+yc('-')+')']].map(y=>'<button data-yr="'+y[0]+'" class="'+(YR===y[0]?'':'g')+'">'+y[1]+'</button>').join('')+'</div></div>';
     h+='<div class="card"><input id="q" placeholder="Search by email, name or note" value="'+esc(Q)+'" style="width:100%">';
-    const L=A.filter(a=>(TAB==='all'||TAB==='proxy'&&a.proxy||(TAB==='pending'?status(a)[0]==='Waiting':TAB==='active'?status(a)[0]==='Active':false))&&(YR==='all'||(yr(a)||'-')===YR)&&(!Q||(a.email+' '+(a.note||'')+' '+((a.info&&a.info.name)||'')).toLowerCase().includes(Q.toLowerCase())));
+    const L=A.filter(a=>(TAB==='all'||TAB==='proxy'&&a.proxy||(TAB==='pending'?status(a)[0]==='Waiting':TAB==='active'?status(a)[0]==='Active':TAB==='expired'?status(a)[0]==='Expired':false))&&(YR==='all'||(yr(a)||'-')===YR)&&(!Q||(a.email+' '+(a.note||'')+' '+((a.info&&a.info.name)||'')).toLowerCase().includes(Q.toLowerCase())));
+    if(TAB==='expired'){L.sort((x,y)=>(y.exp_day||'').localeCompare(x.exp_day||''));h+='<div class="mut" style="margin-top:8px">Students whose end date has passed, newest first. Tap an Extend button to make them active again. The new end date counts from today.</div>'}
     h+=L.length?L.map(card).join(''):'<p class="mut" style="margin-top:10px">Nobody here.</p>';h+='</div>';
   }
   $('#m').innerHTML=h;
@@ -144,8 +145,9 @@ function render(){
 }
 function card(a){const s=status(a),u=a.usage;
   return '<div class="acc"><div>'+(a.info&&a.info.name?'<b>'+esc(a.info.name)+'</b> · ':'')+'<span class="em">'+esc(a.email)+'</span><span class="tag t-pend" style="background:#e8eefc;color:#1f3a8a">'+esc(yname(a))+'</span><span class="tag '+s[1]+'">'+s[0]+'</span>'+(a.proxy?'<span class="tag t-ok" style="background:#6d4aff;color:#fff">Proxy</span>':'')+'</div>'+
-  '<div class="mut">'+(a.status==='active'?'Ends: '+dstr(a.exp_day):'Signed up '+ago(a.created))+' · last seen '+ago(a.last_seen)+(u?' · today: '+u.keys+' key fetches':'')+(a.note?' · '+esc(a.note):'')+'</div>'+
+  '<div class="mut">'+(s[0]==='Expired'?'<b style="color:#b3261e">Expired '+dstr(a.exp_day)+' ('+Math.max(1,Math.round((new Date(DATA.today+'T00:00:00Z')-new Date(a.exp_day+'T00:00:00Z'))/864e5))+' days ago)</b>':a.status==='active'?'Ends: '+dstr(a.exp_day):'Signed up '+ago(a.created))+' · last seen '+ago(a.last_seen)+(u?' · today: '+u.keys+' key fetches':'')+(a.note?' · '+esc(a.note):'')+'</div>'+
   a.devices.map(d=>'<div class="dev">📱 '+esc(d.name)+' · last used '+ago(d.last)+'<button class="g" data-a="rmdev" data-e="'+esc(a.email)+'" data-d="'+esc(d.id)+'">Remove</button></div>').join('')+
+  (s[0]==='Expired'?'<div class="row" style="margin-top:8px"><button data-a="plus" data-e="'+esc(a.email)+'" data-n="30">Extend 1 month</button><button data-a="plus" data-e="'+esc(a.email)+'" data-n="60">Extend 2 months</button><button data-a="plus" data-e="'+esc(a.email)+'" data-n="90">Extend 3 months</button></div>':'')+
   '<div class="row" style="margin-top:8px"><input type="date" data-date="'+esc(a.email)+'" value="'+esc(a.exp_day||'')+'">'+
   '<button data-a="set" data-e="'+esc(a.email)+'">'+(a.status==='active'?'Save end date':'Activate')+'</button>'+
   '<button class="g" data-a="plus" data-e="'+esc(a.email)+'" data-n="30">+30 days</button>'+
@@ -160,7 +162,7 @@ async function act(p,b,ok){try{await call(p,b);toast(ok||'Done');await load()}ca
 function handle(b){const e=b.dataset.e,k=b.dataset.a;
   if(k==='info'){OPEN[e]=!OPEN[e];return render()}
   if(k==='set'){const d=document.querySelector('[data-date="'+CSS.escape(e)+'"]').value;return act('activate',{email:e,exp:d||null},'Saved')}
-  if(k==='plus'){const a=DATA.accounts.find(x=>x.email===e);let base=(a.exp_day&&a.exp_day>=DATA.today)?a.exp_day:DATA.today;const t=new Date(base+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+30);return act('activate',{email:e,exp:t.toISOString().slice(0,10)},'Extended to '+dstr(t.toISOString().slice(0,10)))}
+  if(k==='plus'){const a=DATA.accounts.find(x=>x.email===e);let base=(a.exp_day&&a.exp_day>=DATA.today)?a.exp_day:DATA.today;const t=new Date(base+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+(parseInt(b.dataset.n,10)||30));return act('activate',{email:e,exp:t.toISOString().slice(0,10)},'Extended to '+dstr(t.toISOString().slice(0,10)))}
   if(k==='stop'){if(confirm('Stop '+e+'? They are locked out on their next open.'))act('stop',{email:e},'Stopped')}
   if(k==='block')return act('block',{email:e,on:b.dataset.on==='1'},'Done');
   if(k==='proxy')return act('proxy',{email:e,on:b.dataset.on==='1'},b.dataset.on==='1'?'Now a proxy':'Proxy removed');
