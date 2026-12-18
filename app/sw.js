@@ -7,7 +7,7 @@ const CACHE = 'mxq-app-v1', DCACHE = 'mxq-data-v1';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./']).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
 const DATA_RE = /\/data\.[0-9a-f]{12}\.bin$/;
-const OSPE_RE = /\/ospe\.[0-9a-f]{12}\.bin$/;
+const OSPE_RE = /\/ospe2?\.[0-9a-f]{12}\.bin$/;
 const META_RE = /\/meta\.[0-9a-f]{12}\.bin$/;      // account build: small file of empty question stubs, lessons, flashcards
 async function refreshPage(r, c) {
   const res = await fetch(r.url.split('#')[0], { cache: 'no-cache' }).catch(() => null);

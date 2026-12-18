@@ -886,6 +886,8 @@ window.__QBANK_MANIFEST__ = {"First Year MBBS":[{"name":"Foundation","topics":[{
 window.__BUILD__ = '17 Dec 2026';
 window.__DATA_FILE__ = 'data.df5898d3d904.bin';
 window.__OSPE_FILE__ = 'ospe.66703aa83ab4.bin';
+window.__OSPE2_FILE__ = 'ospe2.536856cc8655.bin';
+window.__OSPE2_MAN__ = {"Medicine":{"Infectious diseases":9,"Gastroenterology":7,"Cardiology":14,"Neurology & stroke":17,"Multisystem & liver diseases":12,"Musculoskeletal & rheumatology":4,"Nephrology":3,"Endocrine & metabolic":11,"Blood":1,"Pulmonology":16,"Dermatology":1,"Procedures & instruments":4},"Surgery":{"Neck, thyroid & adrenals":13,"Upper GI":5,"Wounds, infections & tropical surgery":6,"Vascular & lymphatic":5,"Plastic surgery & burns":3,"Paediatric surgery":3,"Hernia, testis & scrotum":10,"Breast & surgical oncology":3,"Small bowel & peritoneum":7,"Large bowel & anal canal":8,"Hepatobiliary, pancreas & spleen":6,"Trauma & shock":1,"Urology":5,"Perioperative care":2,"Orthopaedics & trauma":2,"Instruments & procedures":21}};
 window.__META_FILE__ = 'meta.cd0360d8fc15.bin';
 window.__PDF_V__ = {"git": "14bbabe6", "endo": "f50f25a9", "tox": "1ec6233e", "resp": "bc045ea8", "haem": "4f2407c0", "inf": "5cb9bf0e", "rheum": "86397972", "prcvs": "01d2abfc", "pneo": "ddb67f57", "pinf": "a0dbce6a", "phaem": "16a595cf", "pnut": "3968976e", "pneuro": "1ae87e01", "pemerg": "40ae4613", "pgi": "d4c4ae97", "pendo": "5875b494", "pneph": "240a71e0", "pimm": "c4030557", "pmisc": "2def376a", "su1": "9a06cbb4", "su2": "5a1423b4", "su3": "1ef5cb0e", "su4": "620ade43", "su5": "5bde3ac5", "su6": "da740b18", "su7": "7f4b1878", "su8": "6b2b493c", "su9": "734aae95", "su10": "9dc0db40", "su11": "ea86282c", "su12": "b1482eea", "su13": "97cd5232", "su14": "01638cf4", "su15": "7ab8e105", "su16": "0319c857", "su17": "5b982bd9", "gy1": "bd6e9878", "gy2": "babd7597", "gy3": "fd4329c2", "gy4": "12d435df", "gy5": "d5a5038f", "gy6": "faf6004b", "gy7": "4f6603a5", "ob1": "080e9d13", "ob2": "91db267e", "ob3": "105e1a5c", "ob4": "e80cbf02", "ob5": "7beba4fe", "ob6": "88e4e2f3", "ob7": "b1c8516a", "ob8": "db481c04", "ob9": "73743b76"};
 </script>
@@ -3302,6 +3304,189 @@ document.addEventListener('selectionchange', () => {
   }, 180);
 });
 
+// ===================== OSPE for Medicine and Surgery (subject > system > topic > station) =====================
+let OSPE2 = null, o2 = null, o2Timer = null;
+(function () { const st = document.createElement('style'); st.id = 'mx-o2'; st.textContent = `
+.o2-rows{display:flex;flex-direction:column;gap:9px;margin:10px 0}
+.o2-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:15px;padding:13px 14px;cursor:pointer;color:var(--ink);box-shadow:0 1px 6px rgba(15,42,63,.05)}
+.o2-row .nm{flex:1;font-weight:700;font-size:15.5px;line-height:1.3}.o2-row .nm small{display:block;font-weight:500;font-size:12.5px;color:var(--ink-soft);margin-top:2px}
+.o2-row .ct{flex:none;min-width:30px;height:30px;border-radius:10px;background:var(--teal-light);color:var(--teal);display:grid;place-items:center;font-weight:800;font-size:13.5px;padding:0 7px}
+.o2-row .ar{color:var(--ink-soft);font-size:18px}
+.o2-th{flex:none;width:58px;height:58px;border-radius:11px;object-fit:cover;background:#000;border:1px solid var(--line)}
+.o2-nth{flex:none;width:58px;height:58px;border-radius:11px;background:var(--teal-light);color:var(--teal);display:grid;place-items:center;font-weight:800;font-size:12px;text-align:center}
+.o2-tm{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:12px 13px;margin:10px 0}
+.o2-tm b{font-size:14px;color:var(--ink)}.o2-tm p{margin:2px 0 8px;font-size:12.5px;color:var(--ink-soft)}
+.o2-chips{display:flex;gap:7px;flex-wrap:wrap}.o2-chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:7px 13px;font-size:13.5px;font-weight:650;cursor:pointer}
+.o2-chips button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.o2-cu{display:flex;gap:8px;align-items:center;margin-top:9px}.o2-cu input[type=number]{width:84px;padding:8px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:var(--card);color:var(--ink)}
+.o2-cu label{font-size:13px;color:var(--ink-soft)}
+.o2-auto{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:var(--ink)}
+.o2-go{width:100%;border:0;background:var(--teal);color:#fff;border-radius:13px;padding:13px;font-size:15px;font-weight:800;cursor:pointer;margin:6px 0}
+.o2-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+.o2-bar button{flex:1;border:1px solid var(--teal);background:var(--card);color:var(--teal);border-radius:12px;padding:12px 6px;font-size:15px;font-weight:800;cursor:pointer}
+.o2-bar button.nx{background:var(--teal);color:#fff}.o2-bar button.ex{border-color:var(--line);color:var(--ink-soft);flex:.8}.o2-bar button:disabled{opacity:.35}
+.o2-sp{height:84px}
+.o2-tmr{display:flex;align-items:center;gap:8px;font-weight:700;border-radius:10px;padding:3px 4px 3px 10px;background:rgba(255,255,255,.12)}.o2-tmr .lb{font-size:11.5px;color:#fecaca}
+.o2-tmr .tt{font-size:21px;font-variant-numeric:tabular-nums}.o2-tmr.low .tt{color:#fca5a5}.o2-tmr.up{background:#b91c1c}.o2-tmr .tt{font-size:19px}
+.o2-tmr button{border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:9px;padding:5px 10px;font-size:12.5px;font-weight:700;cursor:pointer}
+.o2-kd{display:inline-block;font-size:11.5px;font-weight:700;background:var(--teal-light);color:var(--teal);border-radius:99px;padding:3px 9px}
+.o2-rf{margin:2px 14px 12px;font-size:12.5px;color:var(--ink-soft);line-height:1.45}
+.o2-bc{font-size:12.5px;color:var(--ink-soft);margin:2px 2px 6px}.o2-hd{flex:1;min-width:0}.o2-ty{font-size:19px;font-weight:800;line-height:1.25;color:var(--ink);letter-spacing:-.01em}.o2-sy{font-size:12.5px;color:var(--ink-soft);margin-top:2px}.o2-hd+.o2-kd{align-self:flex-start;margin-top:3px}
+`; document.head.appendChild(st); })();
+const O2_MAN = window.__OSPE2_MAN__ || {};
+function o2Scope(sj, sc) { const m4 = sj === 'Medicine' ? M4_MED : M4_SURG, only = sj === 'Medicine' ? M4_MED_ONLY : M4_SURG; return sy => sc === '4' ? m4.includes(sy) : !only.includes(sy); }
+function o2Count(sj, sc) { const f = o2Scope(sj, sc), m = (O2_MAN[sj] || {}); let n = 0, s = 0; for (const k in m) if (f(k)) { n += m[k]; s++; } return [n, s]; }
+async function o2Load() {
+  if (OSPE2) return OSPE2;
+  if (TRIAL) { if (typeof trLockedModal === 'function') trLockedModal('OSPE'); return null; }
+  try {
+    let plain;
+    if (typeof MXQ_ACCT !== 'undefined' && MXQ_ACCT) {
+      const hx = lsGet('akey'); if (!hx || !window.__OSPE2_FILE__) throw new Error('nokey');
+      const r = await fetch(new URL(window.__OSPE2_FILE__, location.href).href, { cache: 'force-cache' }); if (!r.ok) throw new Error('fetch');
+      const buf = new Uint8Array(await r.arrayBuffer());
+      const ck = await crypto.subtle.importKey('raw', accHexBytes(hx), 'AES-GCM', false, ['decrypt']);
+      plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(4, 16), additionalData: new TextEncoder().encode('MXO2') }, ck, buf.slice(16)));
+    } else { plain = await mxqLegPiece('ospe2'); if (!plain) throw new Error('leg'); }
+    OSPE2 = JSON.parse(new TextDecoder().decode(await mxqGunzip(plain))).st;
+    OSPE2.forEach(x => { x.tb = String(x.tp).replace(/\s*\([^)]*\)\s*$/, ''); });
+    return OSPE2;
+  } catch (e) { mxqToast(navigator.onLine ? 'Could not open the OSPE. Try again' : 'Connect to the internet once to open the OSPE'); return null; }
+}
+async function o2Go(sj, sc, deck) {
+  mxqToast('Opening OSPE…');
+  const d = await o2Load(); if (!d) return;
+  try { osFl = (await getLocalStats()).flagged || {}; } catch (e) { osFl = {}; }
+  let t = +lsGet('ln:o2t'); if (!(t >= 0) || lsGet('ln:o2t') == null) t = 3;
+  o2 = { sj, sc, deck, sy: null, tp: null, view: 'sys', list: [], i: 0, t, left: t * 60, auto: lsGet('ln:o2a') === '1', paused: false, up: false, openQ: {} };
+  currentScreen = 'ospe2'; render(); window.scrollTo(0, 0);
+}
+function o2Pool() { const f = o2Scope(o2.sj, o2.sc); return (OSPE2 || []).filter(x => x.sj === o2.sj && f(x.sy)).sort((a, b) => a.sy.localeCompare(b.sy) || a.tb.localeCompare(b.tb)); }
+function o2TimerBoxHTML() {
+  const T = [3, 5, 10, 15], custom = !T.includes(o2.t) && o2.t > 0;
+  return `<div class="o2-tm"><b>&#9201; Time for each station</b><p>In the real exam it is 3 or 5 minutes. Choose what you want.</p><div class="o2-chips">${T.map(m => `<button data-o2t="${m}" class="${o2.t === m ? 'on' : ''}">${m} min</button>`).join('')}<button data-o2t="custom" class="${custom ? 'on' : ''}">Other${custom ? ' (' + o2.t + ')' : ''}</button><button data-o2t="0" class="${o2.t === 0 ? 'on' : ''}">No timer</button></div>
+  <div class="o2-cu" id="o2cu" style="display:none"><label>Minutes</label><input id="o2cuv" type="number" min="1" max="120" value="${custom ? o2.t : 7}"><button class="os-btn p" id="o2cus">Set</button></div>
+  <label class="o2-auto"><input type="checkbox" id="o2auto" ${o2.auto ? 'checked' : ''}> Go to the next station when the time ends</label></div>`;
+}
+function o2Crumb() {
+  const a = [o2.sj]; if (o2.sy) a.push(o2.sy); if (o2.tp) a.push(o2.tp); return `<div class="o2-bc">${a.map(escapeHtml).join(' &rsaquo; ')}</div>`;
+}
+function o2ListHTML() {
+  const pool = o2Pool(); let h = `<div class="topbar"><button class="back" id="o2Back">&#8592;</button><div class="brand">${escapeHtml(o2.sj)} &middot; OSPE</div></div><div class="os-wrap">`;
+  if (o2.view === 'sys') {
+    const ss = []; pool.forEach(x => { let c = ss.find(y => y[0] === x.sy); if (!c) ss.push(c = [x.sy, 0, 0]); c[1]++; });
+    const order = (MANIFEST[o2.sj] || []).map(m => m.name); ss.sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99) || a[0].localeCompare(b[0]));
+    h += `<div class="os-hd"><h2>OSPE &middot; ${escapeHtml(o2.sj)}</h2><p>${pool.length} stations in ${ss.length} systems. The answers stay hidden until you tap.</p></div>` + o2TimerBoxHTML();
+    h += `<button class="o2-go" id="o2All">Practise all ${pool.length} stations</button><div class="o2-rows">` + ss.map(s => `<button class="o2-row" data-o2sy="${escapeHtml(s[0])}"><div class="nm">${escapeHtml(s[0])}</div><div class="ct">${s[1]}</div><div class="ar">&rsaquo;</div></button>`).join('') + '</div>';
+  } else if (o2.view === 'topic') {
+    const tt = []; pool.filter(x => x.sy === o2.sy).forEach(x => { let c = tt.find(y => y[0] === x.tb); if (!c) tt.push(c = [x.tb, 0]); c[1]++; });
+    tt.sort((a, b) => a[0].localeCompare(b[0]));
+    h += `<div class="os-hd"><h2>${escapeHtml(o2.sy)}</h2><p>${pool.filter(x => x.sy === o2.sy).length} stations &middot; pick a topic</p></div>${o2Crumb()}` + o2TimerBoxHTML();
+    h += `<button class="o2-go" id="o2AllSy">Practise all stations in this system</button><div class="o2-rows">` + tt.map(s => `<button class="o2-row" data-o2tp="${escapeHtml(s[0])}"><div class="nm">${escapeHtml(s[0])}</div><div class="ct">${s[1]}</div><div class="ar">&rsaquo;</div></button>`).join('') + '</div>';
+  } else {
+    const l = pool.filter(x => x.sy === o2.sy && x.tb === o2.tp), mk = osMarks();
+    h += `<div class="os-hd"><h2>${escapeHtml(o2.tp)}</h2><p>${l.length} station${l.length > 1 ? 's' : ''}</p></div>${o2Crumb()}` + o2TimerBoxHTML();
+    h += `<button class="o2-go" id="o2AllTp">Start practising</button><div class="o2-rows">` + l.map((x, i) => `<button class="o2-row" data-o2st="${i}">${x.imgs.length ? `<img class="o2-th" src="${x.imgs[0]}" alt="">` : `<div class="o2-nth">${escapeHtml(x.k.split(/[ \/(]/)[0])}</div>`}<div class="nm">Station ${i + 1}<small>${escapeHtml(x.qs[0] ? x.qs[0].q : '')} &middot; ${x.qs.length} question${x.qs.length > 1 ? 's' : ''}${x.yr ? ' &middot; ' + escapeHtml(x.yr) : ''}</small></div>${mk[x.id] === 1 ? '<span class="os-ok y">Knew it</span>' : mk[x.id] === 0 ? '<span class="os-ok n">Review</span>' : ''}<div class="ar">&rsaquo;</div></button>`).join('') + '</div>';
+  }
+  return h + '</div>' + tabbarHTML('home');
+}
+function o2StationHTML() {
+  const x = o2.list[o2.i], n = o2.list.length, mk = osMarks()[x.id], hn = !!qnGet(x.id).trim();
+  let h = `<div class="topbar"><button class="back" id="o2Exit">&#8592;</button><div class="brand" style="font-size:15px">Station ${o2.i + 1} of ${n}</div><div class="spacer"></div>`;
+  if (o2.t) h += `<div class="o2-tmr ${o2.up ? 'up' : ''}" id="o2Tm"><span class="lb" id="o2Lb">${o2.up ? 'Time is up' : ''}</span><span class="tt" id="o2Tt">${osFmt(o2.left)}</span><button id="o2Ps">${o2.paused ? 'Resume' : 'Pause'}</button></div>`;
+  h += `</div><div class="os-wrap">`;
+  h += `<div class="os-st" data-os="${x.id}"><div class="os-sh"><div class="os-no">${o2.i + 1}</div><div class="o2-hd"><div class="o2-ty">${escapeHtml(x.tb)}</div><div class="o2-sy">${escapeHtml(x.sy)}</div></div><span class="o2-kd">${escapeHtml(x.k.split(/[\/(+]/)[0].trim())}</span>${mk === 1 ? '<span class="os-ok y">Knew it</span>' : mk === 0 ? '<span class="os-ok n">Review</span>' : ''}</div>`;
+  if (x.imgs.length) h += `<div class="os-im">${x.imgs.map(u => `<img src="${u}" alt="Station picture" data-zoom="1">`).join('')}</div>`;
+  if (x.story) h += `<div class="os-story">${escapeHtml(x.story)}</div>`;
+  x.qs.forEach((q, i) => {
+    const open = !!o2.openQ[x.id + '|' + i];
+    h += `<div class="os-q ${open ? 'open' : ''}"><div class="os-qq"><i>${i + 1}</i><span>${escapeHtml(q.q)}</span></div><button class="os-rv" data-rv="${i}">${open ? 'Hide answer' : 'Reveal answer'}</button><div class="os-a"><div><div class="os-ai">${escapeHtml(q.a)}</div></div></div></div>`;
+  });
+  h += `<div style="padding:0 12px 8px"><button class="os-btn" id="o2ShowAll" style="width:100%">Show all answers</button></div>`;
+  if (x.rf || x.yr) h += `<div class="o2-rf">${x.rf ? 'Book: ' + escapeHtml(x.rf) : ''}${x.rf && x.yr ? ' &middot; ' : ''}${x.yr ? 'Asked: ' + escapeHtml(x.yr) : ''}</div>`;
+  h += `<div class="os-ft"><button class="fl ${osFl[x.id] ? 'on' : ''}" data-flag="1">&#9873; ${osFl[x.id] ? 'Flagged' : 'Flag'}</button><button class="nt ${hn ? 'has' : ''}" data-note="1">&#9998; ${hn ? 'My note •' : 'My note'}</button><button class="k ${mk === 1 ? 'on' : ''}" data-mark="1">&#10003; I knew it</button><button class="r ${mk === 0 ? 'on' : ''}" data-mark="0">&#8635; Review again</button></div>`;
+  h += `<div class="os-note ${hn ? 'open' : ''}"><textarea data-ta="1" placeholder="Write your own note here. It saves by itself.">${escapeHtml(qnGet(x.id))}</textarea></div></div></div><div class="o2-sp"></div>`;
+  h += `<div class="o2-bar"><button id="o2Pv" ${o2.i === 0 ? 'disabled' : ''}>&#8249; Previous</button><button class="ex" id="o2Exit2">Exit</button><button class="nx" id="o2Nx">${o2.i + 1 < n ? 'Next &#8250;' : 'Finish'}</button></div>`;
+  return h;
+}
+function o2HTML() { return o2.view === 'st' ? o2StationHTML() : o2ListHTML(); }
+function o2Start(list, i) {
+  o2.list = list; o2.i = i || 0; o2.view = 'st'; o2.openQ = {}; o2ResetTimer(); render(); window.scrollTo(0, 0); o2Tick();
+}
+function o2ResetTimer() { o2.left = o2.t * 60; o2.up = false; o2.paused = false; }
+function o2Tick() {
+  clearInterval(o2Timer); if (!o2 || o2.view !== 'st' || !o2.t) return;
+  o2Timer = setInterval(() => {
+    if (currentScreen !== 'ospe2' || !o2 || o2.view !== 'st') { clearInterval(o2Timer); return; }
+    if (o2.paused || o2.up) return;
+    o2.left--; const t = document.getElementById('o2Tt'), b = document.getElementById('o2Tm'), lb = document.getElementById('o2Lb');
+    if (t) t.textContent = osFmt(o2.left); if (b) b.classList.toggle('low', o2.left <= 20);
+    if (o2.left <= 0) {
+      o2.up = true; if (b) { b.classList.add('up'); b.classList.remove('low'); } if (lb) lb.textContent = 'Time is up';
+      try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+      if (o2.auto) setTimeout(() => { if (currentScreen === 'ospe2' && o2 && o2.view === 'st') o2Move(1); }, 900);
+    }
+  }, 1000);
+}
+function o2Move(d) {
+  const j = o2.i + d;
+  if (j < 0) return;
+  if (j >= o2.list.length) { o2Leave(); mxqToast('You finished this set'); return; }
+  o2.i = j; o2.openQ = {}; o2ResetTimer(); render(); window.scrollTo(0, 0); o2Tick();
+}
+function o2Leave() { clearInterval(o2Timer); o2.view = o2.tp ? 'list' : (o2.sy ? 'topic' : 'sys'); if (o2.view === 'list' && !o2.tp) o2.view = 'topic'; render(); window.scrollTo(0, 0); }
+function o2Back() {
+  if (!o2) { goHome(); return; }
+  if (o2.view === 'st') { o2Leave(); return; }
+  if (o2.view === 'list') { o2.tp = null; o2.view = 'topic'; render(); window.scrollTo(0, 0); return; }
+  if (o2.view === 'topic') { o2.sy = null; o2.view = 'sys'; render(); window.scrollTo(0, 0); return; }
+  clearInterval(o2Timer); homeGroup = 'lumhs:' + o2.deck + ':' + o2.sj; o2 = null; currentScreen = 'home'; render(); window.scrollTo(0, 0);
+}
+function o2Attach() {
+  const g = id => document.getElementById(id), on = (id, f) => { const e = g(id); if (e) e.addEventListener('click', f); };
+  on('o2Back', o2Back); on('o2Exit', o2Back); on('o2Exit2', o2Back);
+  on('o2Pv', () => o2Move(-1)); on('o2Nx', () => o2Move(1));
+  on('o2Ps', () => { o2.paused = !o2.paused; g('o2Ps').textContent = o2.paused ? 'Resume' : 'Pause'; });
+  on('o2ShowAll', () => { const x = o2.list[o2.i], all = !x.qs.every((q, i) => o2.openQ[x.id + '|' + i]); x.qs.forEach((q, i) => { o2.openQ[x.id + '|' + i] = all; }); document.querySelectorAll('.os-q').forEach(qb => { qb.classList.toggle('open', all); qb.querySelector('.os-rv').textContent = all ? 'Hide answer' : 'Reveal answer'; }); g('o2ShowAll').textContent = all ? 'Hide all answers' : 'Show all answers'; });
+  on('o2All', () => o2Start(o2Pool(), 0));
+  on('o2AllSy', () => o2Start(o2Pool().filter(x => x.sy === o2.sy), 0));
+  on('o2AllTp', () => o2Start(o2Pool().filter(x => x.sy === o2.sy && x.tb === o2.tp), 0));
+  document.querySelectorAll('[data-o2sy]').forEach(b => b.addEventListener('click', () => { o2.sy = b.getAttribute('data-o2sy'); o2.view = 'topic'; render(); window.scrollTo(0, 0); }));
+  document.querySelectorAll('[data-o2tp]').forEach(b => b.addEventListener('click', () => { o2.tp = b.getAttribute('data-o2tp'); o2.view = 'list'; render(); window.scrollTo(0, 0); }));
+  document.querySelectorAll('[data-o2st]').forEach(b => b.addEventListener('click', () => o2Start(o2Pool().filter(x => x.sy === o2.sy && x.tb === o2.tp), +b.getAttribute('data-o2st'))));
+  document.querySelectorAll('[data-o2t]').forEach(b => b.addEventListener('click', () => {
+    const v = b.getAttribute('data-o2t');
+    if (v === 'custom') { const c = g('o2cu'); c.style.display = c.style.display === 'none' ? 'flex' : 'none'; return; }
+    o2.t = +v; lsSet('ln:o2t', String(o2.t)); render();
+  }));
+  on('o2cus', () => { const v = Math.max(1, Math.min(120, Math.round(+g('o2cuv').value || 0))); if (!v) return; o2.t = v; lsSet('ln:o2t', String(v)); render(); });
+  const au = g('o2auto'); if (au) au.addEventListener('change', () => { o2.auto = au.checked; lsSet('ln:o2a', o2.auto ? '1' : '0'); });
+  mxNavBind();
+}
+document.addEventListener('click', e => {
+  if (currentScreen !== 'ospe2' || !o2 || o2.view !== 'st') return;
+  const t = e.target, stn = t.closest && t.closest('[data-os]'); if (!stn) return;
+  const z = t.closest('[data-zoom]');
+  if (z) { const d = document.createElement('div'); d.className = 'os-zoom'; d.innerHTML = `<img src="${z.src}">`; d.addEventListener('click', () => d.remove()); document.body.appendChild(d); return; }
+  const id = stn.getAttribute('data-os'), rv = t.closest('[data-rv]');
+  if (rv) { const qb = rv.closest('.os-q'), i = rv.getAttribute('data-rv'); qb.classList.toggle('open'); const op = qb.classList.contains('open'); o2.openQ[id + '|' + i] = op; rv.textContent = op ? 'Hide answer' : 'Reveal answer'; return; }
+  if (t.closest('[data-flag]')) {
+    getLocalStats().then(s => { if (osFl[id]) { delete osFl[id]; delete s.flagged[id]; } else { osFl[id] = true; s.flagged[id] = true; } saveLocalStats(); const b = stn.querySelector('[data-flag]'); b.classList.toggle('on', !!osFl[id]); b.innerHTML = '&#9873; ' + (osFl[id] ? 'Flagged' : 'Flag'); });
+  } else if (t.closest('[data-note]')) {
+    const n = stn.querySelector('.os-note'); n.classList.toggle('open'); if (n.classList.contains('open')) setTimeout(() => n.querySelector('textarea').focus(), 50);
+  } else if (t.closest('[data-mark]')) {
+    const v = +t.closest('[data-mark]').getAttribute('data-mark'), m = osMarks(); if (m[id] === v) delete m[id]; else m[id] = v; lsSet('ln:osm', JSON.stringify(m));
+    stn.querySelector('.k').classList.toggle('on', m[id] === 1); stn.querySelector('.r').classList.toggle('on', m[id] === 0);
+    const sh = stn.querySelector('.os-sh'); let tag = sh.querySelector('.os-ok'); if (tag) tag.remove();
+    if (m[id] === 1 || m[id] === 0) sh.insertAdjacentHTML('beforeend', `<span class="os-ok ${m[id] === 1 ? 'y' : 'n'}">${m[id] === 1 ? 'Knew it' : 'Review'}</span>`);
+  }
+}, true);
+document.addEventListener('input', e => {
+  if (currentScreen !== 'ospe2' || !e.target || !e.target.hasAttribute || !e.target.hasAttribute('data-ta')) return;
+  const stn = e.target.closest('[data-os]'), id = stn.getAttribute('data-os'), v = e.target.value;
+  clearTimeout(e.target.__t); e.target.__t = setTimeout(() => { qnSave(id, v); const b = stn.querySelector('[data-note]'); b.classList.toggle('has', !!v.trim()); b.innerHTML = '&#9998; ' + (v.trim() ? 'My note •' : 'My note'); }, 350);
+});
+
 function goPickup(tab) { pickTab = tab || pickTab || 'ongoing'; pickMore = 30; homeGroup = null; currentScreen = 'pickup'; render(); window.scrollTo(0, 0); }
 async function openCompleted(date) {
   await ensureLoaded();
@@ -3954,6 +4139,7 @@ function render() {
   if (currentScreen === 'pickup') { app.innerHTML = pickupHTML(); attachPickupEvents(); return; }
   if (currentScreen === 'settings') { app.innerHTML = settingsHTML(); attachSettingsEvents(); return; }
   if (currentScreen === 'ospe') { app.innerHTML = ospeHTML(); attachOspeEvents(); return; }
+  if (currentScreen === 'ospe2') { app.innerHTML = o2HTML(); o2Attach(); return; }
   if (currentScreen === 'ospeMock0') { app.innerHTML = osMockSetupHTML(); attachOspeMock0Events(); return; }
   if (currentScreen === 'ospeMock') { app.innerHTML = osMockHTML(); mxNavBind(); return; }
   if (currentScreen === 'flashcardHome') { app.innerHTML = flashcardHomeHTML(); attachFlashcardHomeEvents(); return; }
@@ -4313,6 +4499,13 @@ function lumhsCardsHTML(stats) {
     h += card('peds', '&#128444;', 'OSPE' + (ospeIsNew() ? '<span class="os-newtag">NEW</span>' : ''), '113 picture stations &middot; 434 questions &middot; tap to reveal answers', 0, 'data-ospe="1"', null).replace('<h3>OSPE&lt;span class=&quot;os-newtag&quot;&gt;NEW&lt;/span&gt;</h3>', '<h3>OSPE<span class="os-newtag">NEW</span></h3>');
     return h;
   }
+  if (/^(Fourth|Final) Year MBBS$/.test(deck || '') && (parts[2] === 'Medicine' || parts[2] === 'Surgery') && parts.length === 3) {
+    const sj = parts[2], sc = deck[0] === 'F' && deck[1] === 'o' ? '4' : 'F', d = deckSubjects(deck).find(x => x.subject === sj) || { subject: sj, only: null };
+    const c = deckCount(d), oc = o2Count(sj, sc);
+    h += card(sj === 'Medicine' ? 'med' : 'surg', '&#9997;&#65039;', 'MCQs', `${c} questions &middot; ${deckSysList(d).length} systems`, c, `data-subject="${sj}"${d.only ? ` data-only="${escapeHtml(JSON.stringify(d.only))}"` : ''}`, covered(sj, d.only));
+    h += card('peds', '&#128444;&#65039;', 'OSPE', `${oc[0]} picture stations &middot; ${oc[1]} systems &middot; answers hidden until you tap`, 0, `data-ospe2="${sj}|${sc}|${escapeHtml(deck)}"`, null);
+    return h;
+  }
   if (parts[2] === 'Practice Bank') {
     h += `<div class="pb-note" style="grid-column:1/-1"><b>What is this?</b><p>These are NOT past papers. They are new questions written by Medixella in the style LUMHS uses. Finish the real past papers first, then use this bank for weak topics and tricky questions.</p><p>Pick Medicine or Surgery, then a system and topics. In the next screen choose the level: All, Easy, Medium, Hard, Trick questions or Big scenarios.</p></div>`;
     for (const sj of ['Practice Medicine', 'Practice Surgery']) { const m = MANIFEST[sj] || []; const c = m.reduce((a, x) => a + x.count, 0); if (c) h += card(sj === 'Practice Medicine' ? 'med' : 'surg', sj === 'Practice Medicine' ? '&#9877;' : '&#128488;', sj.replace('Practice ', ''), `${c} questions &middot; ${m.length} systems`, c, `data-subject="${escapeHtml(sj)}"`, covered(sj, null)); }
@@ -4342,7 +4535,7 @@ function lumhsCardsHTML(stats) {
     for (const d of deckSubjects(deck)) {
       const sl = deckSysList(d); let c = deckCount(d), cl2 = '';
       if (((deck === 'Final Year MBBS' && fyActive('F')) || (deck === 'Fourth Year MBBS' && FY_YEAR_OF[d.subject] === '4' && fyActive('4'))) && QBANK.length) { c = QBANK.filter(q => q.subject === d.subject && (!d.only || d.only.includes(q.system)) && fyOk(q)).length; cl2 = ` of ${deckCount(d)}`; }
-      h += card(cl[d.subject] || 'misc', ic[d.subject] || '&#129514;', d.subject, `${c}${cl2} questions &middot; ${sl.length} systems`, c, (deck === 'Fourth Year MBBS' && d.subject === 'Ophthalmology') ? 'data-group="lumhs:Fourth Year MBBS:Ophthalmology"' : `data-subject="${escapeHtml(d.subject)}"${d.only ? ` data-only="${escapeHtml(JSON.stringify(d.only))}"` : ''}`, covered(d.subject, d.only));
+      h += card(cl[d.subject] || 'misc', ic[d.subject] || '&#129514;', d.subject, `${c}${cl2} questions &middot; ${sl.length} systems`, c, (deck === 'Fourth Year MBBS' && d.subject === 'Ophthalmology') ? 'data-group="lumhs:Fourth Year MBBS:Ophthalmology"' : ((d.subject === 'Medicine' || d.subject === 'Surgery') && o2Count(d.subject, deck[0] === 'F' && deck[1] === 'o' ? '4' : 'F')[0] > 0) ? `data-group="lumhs:${deck}:${d.subject}"` : `data-subject="${escapeHtml(d.subject)}"${d.only ? ` data-only="${escapeHtml(JSON.stringify(d.only))}"` : ''}`, covered(d.subject, d.only));
     }
     if (deck === 'Final Year MBBS') { const pc = ['Practice Medicine', 'Practice Surgery'].reduce((a, sj) => a + (MANIFEST[sj] || []).reduce((b, x) => b + x.count, 0), 0); if (pc) h += `<div class="pb-sec" style="grid-column:1/-1">Extra practice (not past papers)</div><button class="pb-card" style="grid-column:1/-1" data-group="lumhs:Final Year MBBS:Practice Bank"><div class="pb-ic">&#127919;</div><div class="pb-tx"><span class="pb-new">NEW</span><h3>Practice Bank</h3><p>${pc} exam-style questions &middot; Medicine and Surgery &middot; Easy, Medium, Hard, trick questions and big scenarios</p></div></button>`; }
   }
@@ -4363,6 +4556,7 @@ function attachHomeEvents() {
   document.querySelectorAll('[data-resume]').forEach(el => el.addEventListener('click', () => resumeBlock(el.getAttribute('data-resume'))));
   document.querySelectorAll('[data-mock]').forEach(el => el.addEventListener('click', goMock));
   document.querySelectorAll('[data-ospe]').forEach(el => el.addEventListener('click', goOspe));
+  document.querySelectorAll('[data-ospe2]').forEach(el => el.addEventListener('click', () => { const p = el.getAttribute('data-ospe2').split('|'); o2Go(p[0], p[1], p[2]); }));
   document.querySelectorAll('[data-soon]').forEach(el => el.addEventListener('click', () => { el.querySelector('p').innerHTML = '<b style="color:#0E8F84">Coming soon \u2014 stay tuned!</b>'; }));
   document.querySelectorAll('[data-group]').forEach(el => el.addEventListener('click', () => { homeGroup = el.getAttribute('data-group'); render(); window.scrollTo(0, 0); }));
   const gb = document.getElementById('grpBack'); if (gb) gb.addEventListener('click', () => { homeGroup = (homeGroup && homeGroup.indexOf(':') > 0) ? homeGroup.slice(0, homeGroup.lastIndexOf(':')) : null; render(); window.scrollTo(0, 0); });
@@ -5542,6 +5736,7 @@ const NEWS = [
   { id: 'n80', silent: true, kind: 'content', date: '18 Dec 2026', title: 'Dermatology answers re-checked against textbooks', body: 'Fourth Year Medicine > Dermatology was re-checked against Davidson, Kumar & Clark and the Medicine notes. Two options were corrected so each question has one right answer, and the source line of every question now shows the book, chapter and page.' },
   { id: 'n81', silent: true, kind: 'content', date: '18 Dec 2026', title: 'New Survival Guide questions added', body: 'About 219 new questions from the 4th Year Survival Guide were added to Medicine (Cardiology, Neurology, Psychiatry, Nephrology, Gastroenterology, Liver, Dermatology) and Surgery (Urology, Neurosurgery, Orthopaedics, Testis & Scrotum). Medicine answers were checked against Davidson, Kumar & Clark and the Medicine notes; Surgery answers against Bailey & Love or trusted web sources. Kumar & Clark is now correctly labelled as the 11th edition.' },
   { id: 'n82', silent: true, kind: 'content', date: '18 Dec 2026', title: 'Final year Medicine updated', body: 'Final Year Medicine was re-checked against Davidson, Kumar & Clark and the Medicine notes: Poisoning, Genetic & geriatric, Other medicine topics and Bleeding disorders. Wrong or double answers were fixed, and every question now shows the book, chapter and page.' },
+  { id: 'n83', silent: true, kind: 'content', date: '18 Dec 2026', title: 'New: OSPE for Medicine and Surgery', body: 'Medicine and Surgery (Fourth Year and Final Year) now open with two cards: MCQs and OSPE. OSPE has 199 solved stations with pictures, sorted by system and topic. Each station shows the picture and the questions; tap Reveal answer to see the answer. Choose your own time for each station (3, 5, 10, 15 minutes or more) and move with Previous, Next and Exit. Answers come from Davidson, Kumar & Clark, Irfan Masood notes and Bailey & Love.' },
 ];
 function newsSeen() { try { return JSON.parse(lsGet('newsSeen') || 'null'); } catch (e) { return null; } }
 function newsMark() { try { lsSet('newsSeen', JSON.stringify(NEWS.map(n => n.id))); } catch (e) {} }
@@ -6017,7 +6212,7 @@ function mxCal(o) {
 }
 
 /* ===== Smooth screen transitions + phone/browser Back button ===== */
-const MX_DEPTH = { pickup: 1, home: 0, leaders: 1, stats: 1, settings: 1, flashcardHome: 1, setup: 2, mockSetup: 1, picker: 1, quiz: 3, results: 4, flashcardStudy: 2, loading: 0 };
+const MX_DEPTH = { pickup: 1, home: 0, leaders: 1, stats: 1, settings: 1, flashcardHome: 1, setup: 2, mockSetup: 1, picker: 1, ospe2: 4, quiz: 3, results: 4, flashcardStudy: 2, loading: 0 };
 let mxLastKey = null, mxLastDepth = 0, mxSent = false, mxPopping = false;
 function mxDepth() { return (MX_DEPTH[currentScreen] || 0) + (currentScreen === 'home' && homeGroup ? homeGroup.split(':').length : 0); }
 function mxBackStep() {
@@ -6027,6 +6222,7 @@ function mxBackStep() {
   switch (currentScreen) {
     case 'quiz': exitQuiz(); return true;
     case 'results': stopTimer(); session = null; homeGroup = null; goHome(); return true;
+    case 'ospe2': o2Back(); return true;
     case 'flashcardStudy': try { exitFlashcards(); } catch (e) { goHome(); } return true;
     case 'setup': case 'mockSetup': case 'pickup': case 'stats': case 'leaders': case 'settings': case 'picker': case 'flashcardHome': goHome(); return true;
     case 'home': if (homeGroup) { homeGroup = homeGroup.indexOf(':') > 0 ? homeGroup.slice(0, homeGroup.lastIndexOf(':')) : null; render(); window.scrollTo(0, 0); return true; } return false;
