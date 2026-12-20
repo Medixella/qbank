@@ -4248,6 +4248,7 @@ function todayPanelHTML(stats, done) {
   </div>`;
 }
 function mxNoUni(t) { return String(t || '').replace(/Liaquat University of Medical (and|&) Health Sciences/gi, '').replace(/\(?\bLUMHS\b\)?\s*/g, '').replace(/\s{2,}/g, ' ').replace(/^[\s\-—:|,]+/, '').trim(); }
+const mxBookRe=/^(Davidson|Kumar|Irfan Masood|Harrison|Hutchison|Macleod|First Aid|Book quote|Textbook basis)/i;
 function mxSplitSource(src){
   const R={paper:[],book:[],note:[]}; if(!src) return R;
   let s=String(src).replace(/\u00a0/g,' ');
@@ -4266,8 +4267,14 @@ function mxSplitSource(src){
     if(/^Checked against/i.test(g)) { R.book.push(g.replace(/^Checked against\s*/i,'')); return; }
     if(noteRe.test(g)) { R.note.push(g); return; }
     if(/^Surgery — Irfan Masood/.test(g) || /^[A-Za-z ]+ — Irfan Masood/.test(g)) { R.book.push(g); return; }
+    g=g.replace(/^Also in \(same question[^)]*\):\s*(Past paper:\s*)?/i,'');
+    if(/^Also checked:/i.test(g)) { g.replace(/^Also checked:\s*/i,'').split(/;\s+(?=Davidson|Kumar|Irfan|First Aid|Harrison|Hutchison|Macleod|Bailey)/).map(clean).filter(Boolean).forEach(x=>R.book.push(x)); return; }
+    if(mxBookRe.test(g)) { R.book.push(g); return; }
+    if(/^Also in:/i.test(g)) { g.replace(/^Also in:\s*/i,'').split(/\s;\s/).map(clean).filter(Boolean).forEach(x=>R.paper.push(x)); return; }
     if((m=g.match(/^Past paper:\s*(.*)$/i))) g=m[1];
     // split mixed first segment: paper part + book/explanation part
+    let kb=g.match(/^(.*?);\s+no key on the sheet,\s*answer worked out from\s+(.*)$/i);
+    if(kb){ R.paper.push(clean(kb[1])); R.book.push(clean(kb[2])); R.note.push('No key on the sheet; answer worked out from the book'); return; }
     let parts=g.split(/\.\s+(?=Book proof:|Explanation by Medixella)|;\s+(?=no answer on the slide|answer marked on the slide|answer worked out)/);
     if(parts.length>1){
       R.paper.push(clean(parts[0]));
@@ -4281,6 +4288,7 @@ function mxSplitSource(src){
 
 function mxSourceTable(q){
   const R=mxSplitSource(q.source), e=x=>escapeHtml(mxNoUni(x));
+  if(/^MED-/.test(q.id||'')) R.book=[].concat(...R.book.map(x=>x.split(/;\s+(?=Davidson|Kumar|Irfan Masood|First Aid|Harrison|Hutchison|Macleod)/)));
   const li=a=>a.length?(a.length>1?'<ul>'+a.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':e(a[0])):'<span class="src-none">Not recorded for this question</span>';
   let h='<table class="src-table"><tbody><tr><th>Past paper source</th><td>'+li(R.paper)+'</td></tr><tr><th>Book source</th><td>'+li(R.book)+'</td></tr>';
   if(R.note.length) h+='<tr><th>Note</th><td>'+R.note.map(e).join('<br>')+'</td></tr>';
@@ -4288,7 +4296,7 @@ function mxSourceTable(q){
 }
 function mxSourceHtml(q){
   if(!q.source) return '';
-  if(/^SURG-/.test(q.id||'')) return mxSourceTable(q);
+  if(/^(SURG|MED)-/.test(q.id||'')) return mxSourceTable(q);
   return `<div class="source-line">${escapeHtml(mxNoUni(q.source))}</div>`;
 }
 function mxqToast(t) { const d = document.createElement('div'); d.className = 'milestone'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
