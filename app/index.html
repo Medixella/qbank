@@ -2118,9 +2118,45 @@ try { if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) na
 })();
 
 // ===================== ACTIVATION LOCK =====================
+// The device ID is what the server counts as "a device". If the browser loses localStorage (low phone storage,
+// partial "clear data"), a brand-new ID used to be made and the same phone then showed up as a 2nd device.
+// So the ID is also kept in a long cookie and in IndexedDB, and put back from there when localStorage is empty.
+const MXQ_DID_K = 'mxqdid' + (TRIAL ? 't' : '');
+const MXQ_DID_RE = /^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/;
+function mxqDidCookie(set) {
+  try {
+    if (set) { document.cookie = MXQ_DID_K + '=' + encodeURIComponent(set) + '; max-age=63072000; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); return set; }
+    const m = document.cookie.match(new RegExp('(?:^|; )' + MXQ_DID_K + '=([^;]+)')); const v = m ? decodeURIComponent(m[1]) : '';
+    return MXQ_DID_RE.test(v) ? v : '';
+  } catch (e) { return ''; }
+}
+function mxqDidIdb(set) {
+  return new Promise(res => {
+    try {
+      const r = indexedDB.open('mxdid', 1); r.onerror = () => res(''); r.onblocked = () => res('');
+      r.onupgradeneeded = () => r.result.createObjectStore('k');
+      r.onsuccess = () => { try {
+        const db = r.result, tx = db.transaction('k', set ? 'readwrite' : 'readonly'), st = tx.objectStore('k');
+        if (set) { st.put(set, MXQ_DID_K); tx.oncomplete = () => { db.close(); res(set); }; tx.onerror = () => { db.close(); res(''); }; }
+        else { const g = st.get(MXQ_DID_K); g.onsuccess = () => { db.close(); res(MXQ_DID_RE.test(g.result || '') ? g.result : ''); }; g.onerror = () => { db.close(); res(''); }; }
+      } catch (e) { res(''); } };
+    } catch (e) { res(''); }
+  });
+}
+// Run once before the first log-in check: bring the old ID back from the backups, and keep the backups fresh.
+async function mxqDidRestore() {
+  try {
+    let d = lsGet('did');
+    if (!d || !MXQ_DID_RE.test(d)) d = mxqDidCookie() || await Promise.race([mxqDidIdb(), new Promise(r => setTimeout(() => r(''), 1500))]);
+    if (d) { if (lsGet('did') !== d) lsSet('did', d); }
+    else d = mxqDeviceId();
+    if (mxqDidCookie() !== d) mxqDidCookie(d);
+    mxqDidIdb(d);
+  } catch (e) {}
+}
 function mxqDeviceId() {
   let d = lsGet('did');
-  if (!d) { d = MXL.newDeviceId(); lsSet('did', d); }
+  if (!d) { d = mxqDidCookie() || MXL.newDeviceId(); lsSet('did', d); mxqDidCookie(d); mxqDidIdb(d); }
   return d;
 }
 // Clock that can't easily be wound back: remembers the latest time ever seen.
@@ -2932,6 +2968,7 @@ function mxqDataError(msg, canRetry) {
   const b = document.getElementById('dataRetry'); if (b) b.addEventListener('click', () => init());
 }
 async function init() {
+  await mxqDidRestore();
   if (TRIAL && !(await trGate())) return;
   if (!TRIAL && !MXQ_ACCT && (lsGet('alease') || mxqCheck().state !== 'ok' || /oobCode=/.test(location.href))) {
     // account path (log in), unless this device still runs on an old activation code
