@@ -1876,7 +1876,7 @@ function attachLeadersEvents() {
 }
 
 let homeGroup = null;
-let setup = { subject: null, systems: [], topics: [], query: '', open: {}, count: 20, mode: 'timed', flaggedOnly: false, incorrectOnly: false };
+let setup = { subject: null, systems: [], topics: [], query: '', open: {}, count: 20, mode: 'untimed', flaggedOnly: false, incorrectOnly: false };
 let session = null;       // active quiz session
 // ---- Option shuffle: every block shows each question's options in a fresh random order ----
 // Answers are always stored with the ORIGINAL letters (so scoring, mistakes and history never change);
@@ -3029,7 +3029,7 @@ function attachPickupEvents() {
 // ===================== NAVIGATION =====================
 function goHome() { currentScreen = 'home'; render(); }
 function goSetup(subject, only) {
-  setup = { subject, only: (only && only.length) ? only : null, systems: [], topics: [], query: '', open: {}, count: 0, mode: 'timed', flaggedOnly: false, incorrectOnly: false, includeAll: true, fy: FY_YEAR_OF[subject] || (/^lumhs:Final Year MBBS(:|$)/.test(homeGroup || '') ? 'F' : false) };
+  setup = { subject, only: (only && only.length) ? only : null, systems: [], topics: [], query: '', open: {}, count: 0, mode: 'untimed', flaggedOnly: false, incorrectOnly: false, includeAll: true, fy: FY_YEAR_OF[subject] || (/^lumhs:Final Year MBBS(:|$)/.test(homeGroup || '') ? 'F' : false) };
   currentScreen = 'setup'; render();
 }
 async function goStats() { await ensureLoaded(); await getLocalStats(); prog.first = true; prog.open = {}; currentScreen = 'stats'; render(); window.scrollTo(0, 0); }
@@ -4320,8 +4320,8 @@ function setupHTML() {
   html += `<div class="option-row" style="padding-top:0"><button class="opt-btn ${!setup.flaggedOnly && setup.newOnly ? 'selected' : ''}" data-inc="3">New only<br><span style="font-weight:400;font-size:11.5px">only questions I have never attempted</span></button><button class="opt-btn ${setup.flaggedOnly ? 'selected' : ''}" data-inc="2" ${flagCount === 0 ? 'disabled style="opacity:.45"' : ''}>&#9873; Flagged only<br><span style="font-weight:400;font-size:11.5px">${flagCount === 0 ? 'you have not flagged any question here yet' : 'only the questions I flagged for review (' + flagCount + ')'}</span></button></div>`;
   html += `<div class="section-title" style="padding:14px 16px 0">Mode</div>`;
   html += `<div class="option-row">
-    <button class="opt-btn ${setup.mode==='timed'?'selected':''}" data-mode="timed">Timed<br><span style="font-weight:400;font-size:11.5px">~90s/question</span></button>
     <button class="opt-btn ${setup.mode==='untimed'?'selected':''}" data-mode="untimed">Untimed<br><span style="font-weight:400;font-size:11.5px">Study at your pace</span></button>
+    <button class="opt-btn ${setup.mode==='timed'?'selected':''}" data-mode="timed">Timed<br><span style="font-weight:400;font-size:11.5px">~90s/question</span></button>
   </div>`;
   html += `<div class="section-title" style="padding:14px 16px 0">Review style</div>`;
   html += `<div class="option-row">
