@@ -2252,7 +2252,10 @@ function accLoadFb() {
   ACC_FB = (async () => {
     if (!window.firebase) { await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js'); await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js'); }
     if (!firebase.apps.length) firebase.initializeApp(FB_CFG);
-    const _au = firebase.auth(); try { await _au.getRedirectResult(); } catch (e) {}
+    const _au = firebase.auth(); let _rc = '';
+    try { await _au.getRedirectResult(); } catch (e) { _rc = (e && e.code) || 'error'; }
+    // Came back from a Google full-page sign-in but nobody is signed in: the browser lost the sign-in state (storage blocked). Say so instead of silently showing the same screen.
+    try { if (lsGet('aredir') === '1') { lsSet('aredir', ''); const _u = _au.currentUser || await accUser(_au); if (!_u) lsSet('aerr', 'Google sign-in did not finish because this browser blocks what it needs. Open Medixella in normal Chrome (not a private tab, not inside Instagram or WhatsApp), allow cookies, and tap Continue with Google again. Still stuck? Try another phone or browser, or message us on WhatsApp. (code: ' + (_rc || 'redirect-lost') + ')'); } } catch (e) {}
     return _au;
   })();
   ACC_FB.catch(() => { ACC_FB = null; });
@@ -2453,9 +2456,10 @@ function showAccount(st) {
       if (c === 'auth/network-request-failed') { err('Internet problem. Check your connection, turn off any VPN, then try again.'); return; }
       if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment' || c === 'auth/web-storage-unsupported' || !c) {
         err('Opening Google in this window...');
-        try { await a.signInWithRedirect(prov); return; } catch (e2) {}
+        lsSet('aredir', '1');
+        try { await a.signInWithRedirect(prov); return; } catch (e2) { lsSet('aredir', ''); }
       }
-      err('Google sign-in could not open. Open this page in Chrome (or Safari), check your internet, and try again. If it still fails, message us on Instagram.');
+      err('Google sign-in could not open. Open this page in normal Chrome (or Safari), not a private tab or Instagram/WhatsApp, allow pop-ups and cookies, and try again. If it still fails, message us on WhatsApp. (code: ' + (c || 'unknown') + ')');
     }
   });
   on('accSwap', async () => {
