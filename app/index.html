@@ -6928,9 +6928,9 @@ function render(){
   <button class="row" onclick="setYear('Final Year');go('subjects')"><div><b>Final Year MBBS</b><span class="sub">Medicine, Surgery, Paediatrics, Obstetrics and Gynaecology · LUMHS Final Prof TOS order</span></div><span class="cnt">Open</span></button></div>`;
  }
  else if(s==='subjects'){
-  h+=head(S.year,'go(\'years\')')+`<div class="list"><button class="row" onclick="setSubj('Medicine')"><div><b>Medicine</b><span class="sub">${subjCount('Medicine')} systems</span></div><span class="cnt">Open</span></button>
-  <button class="row" onclick="setSubj('Surgery')"><div><b>Surgery</b><span class="sub">${S.year==='Fourth Year'?'Urology · Orthopaedics · Neurosurgery · Plastic & Burns':'General Surgery · LUMHS Final Prof TOS (Paper 1 and Paper 2)'}</span></div><span class="cnt">Open</span></button>`;
-  [['Paediatrics','Paper 1 and Paper 2 · IMNCI, Neonatology, Infections, Nutrition, then the systems'],['Obstetrics','High-risk pregnancy, infections, labour, puerperium'],['Gynaecology','Basic skills, sub-fertility, reproductive health, oncology']].forEach(x=>{ if(S.year==='Fourth Year')return; const n=subjCount(x[0]); h+=n?`<button class="row" onclick="setSubj('${x[0]}')"><div><b>${x[0]}</b><span class="sub">${x[1]}</span></div><span class="cnt">Open</span></button>`:`<div class="row soon"><b>${x[0]}</b><span class="cnt">Coming soon</span></div>`});
+  h+=head(S.year,'go(\'years\')')+`<div class="list"><button class="row" onclick="setSubj('Medicine')"><div><b>Medicine</b><span class="sub">${subjCards('Medicine')} cards</span></div><span class="cnt">Open</span></button>
+  <button class="row" onclick="setSubj('Surgery')"><div><b>Surgery</b><span class="sub">${subjCards('Surgery')} cards</span></div><span class="cnt">Open</span></button>`;
+  [['Paediatrics','Paper 1 and Paper 2 · IMNCI, Neonatology, Infections, Nutrition, then the systems'],['Obstetrics','High-risk pregnancy, infections, labour, puerperium'],['Gynaecology','Basic skills, sub-fertility, reproductive health, oncology']].forEach(x=>{ if(S.year==='Fourth Year')return; const n=subjCount(x[0]); h+=n?`<button class="row" onclick="setSubj('${x[0]}')"><div><b>${x[0]}</b><span class="sub">${subjCards(x[0])} cards</span></div><span class="cnt">Open</span></button>`:`<div class="row soon"><b>${x[0]}</b><span class="cnt">Coming soon</span></div>`});
   h+='</div>';
  }
  else if(s==='systems'){
