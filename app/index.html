@@ -189,6 +189,15 @@ html[data-theme=dark] .explain-box b.xk,html[data-theme=dark] .pearl-box b.xk{co
 .qyr{white-space:nowrap;font-weight:700;color:var(--teal);}
 .source-line{font-size:11.5px;color:var(--ink-soft);margin-top:12px;font-style:italic;}
 .explain-sec .pearl-box:not(.pb-box){font-size:1.08em;font-weight:400;line-height:1.65}
+.ex-bad .wrong-item.wr{display:flex;gap:10px;align-items:flex-start;margin:0;padding:9px 0;border-left:0;border-top:1px dashed #efb3b0}
+.ex-bad h4+.wrong-item.wr{border-top:0;padding-top:2px}
+.wrong-item.wr .ltr{flex:0 0 24px;height:24px;border-radius:50%;background:#e0605c;color:#fff;font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.wrong-item.wr .wrb{display:block;min-width:0}
+.wrong-item.wr .wo{display:block;color:var(--ink);font-weight:800;margin-bottom:1px}
+.wrong-item.wr .wy{display:block;color:#5b3a3a;font-size:.95em;line-height:1.55}
+html:not([data-theme=dark]) .explain-sec.ex-bad b.xk:not(.xn){color:#8c2a26}
+html[data-theme=dark] .ex-bad .wrong-item.wr{border-top-color:#5a2a30}html[data-theme=dark] .wrong-item.wr .wo{color:#fff}html[data-theme=dark] .wrong-item.wr .wy{color:#ffd9d9}
+
 html body .explain-box .src-table,html body .explain-box .src-table th,html body .explain-box .src-table td,html body .explain-box .src-table li{font-size:11px!important;line-height:1.35;font-weight:400}
 html body .explain-box .src-table th{font-weight:600}.src-table th,.src-table td{padding:4px 7px}.src-table th{width:24%}.src-table ul{padding-left:14px}.src-table li{margin:0 0 1px}
 .src-table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:14px;color:var(--ink)}.src-table th,.src-table td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}.src-table th{width:27%;background:rgba(14,143,132,.10);font-weight:600}.src-table ul{margin:0;padding-left:16px}.src-none{color:var(--ink-soft);font-style:italic}
@@ -5149,7 +5158,7 @@ function quizHTML() {
       html += `<div class="explain-sec ex-bad"><h4>Why the others are wrong</h4>`;
       const _wo = mxOrder(q), _wk = Object.keys(q.why_wrong).sort((a, b) => _wo.indexOf(a) - _wo.indexOf(b));
       for (const letter of _wk) { const txt = q.why_wrong[letter];
-        html += `<p class="wrong-item"><b>${mxShown(q, letter)}.</b> ${mxRich(txt, '', q.options[letter])}</p>`;
+        html += `<p class="wrong-item wr"><span class="ltr">${mxShown(q, letter)}</span><span class="wrb"><b class="wo">${escapeHtml(q.options[letter])}</b><span class="wy">${mxRich(mxWrongReason(txt, q.options[letter]), '', q.options[letter])}</span></span></p>`;
       }
       html += `</div>`;
     }
@@ -5594,6 +5603,16 @@ function mxRegex(extra) {   // extra: [[kind, escaped-term], ...] placed first s
   const rx = { re: new RegExp(all.map(p => '(' + p[1] + ')').join('|'), 'gi'), kinds: all.map(p => p[0]) };
   if (Object.keys(_mxCache).length > 400) for (const k in _mxCache) delete _mxCache[k];
   return (_mxCache[key] = rx);
+}
+function mxWrongReason(txt, opt) {   // drop a leading "Option — " so the reason is not shown twice
+  let t = String(txt || '').trim();
+  const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const tries = [String(opt || '').trim(), mxTerm(opt)].filter(Boolean);
+  for (const x of tries) {
+    const re = new RegExp('^(?:[A-E][.)]\\s*)?' + rx(x) + '\\s*(?:\u2014|\u2013|-|:)\\s+', 'i');
+    if (re.test(t)) { t = t.replace(re, ''); break; }
+  }
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 function mxRich(str, bold, ital) {   // bold: option text to bold (the answer); ital: option text to italicise (a wrong option)
   const s = escapeHtml(str);
