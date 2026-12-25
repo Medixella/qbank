@@ -6872,6 +6872,13 @@ if (TRIAL) {
 #bzx .ans .al li.kv .k{display:block;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#12887a;margin-bottom:2px}
 #bzx .ans .al li.kv .v{display:block}
 #bzx .ans .al li.kv:before{top:15px}
+#bzx .ans .pn{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-weight:500;font-size:.84em;color:#3f6f66}
+#bzx .ans .cl{display:block;margin-top:7px}
+#bzx .ans .cl:first-child{margin-top:0}
+#bzx .ans .cn{display:inline-block;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:#12887a;border-radius:6px;padding:2px 7px;margin-right:7px;vertical-align:middle}
+#bzx .ans .cn.or{background:#d89a1f}
+#bzx .ans .cn.with,#bzx .ans .cn.because,#bzx .ans .cn.then{background:#14455c}
+#bzx .ans .a.long{font-size:16.5px;line-height:1.4}
 </style>
 <script id="bzMod">
 (function(){
@@ -6912,10 +6919,13 @@ function openSys(n){S.sys=n;S.topics=new Set(topicsOf(n));go('setup')}
 function favCount(){return CARDS.filter(c=>FAV.has(c.id)).length}
 function splitTop(t,sep){const o=[];let d=0,cur='';for(let i=0;i<t.length;i++){const ch=t[i];if(ch==='('||ch==='[')d++;if(ch===')'||ch===']')d=Math.max(0,d-1);if(!d&&t.startsWith(sep,i)){o.push(cur);cur='';i+=sep.length-1}else cur+=ch}o.push(cur);return o.map(x=>x.trim()).filter(Boolean)}
 function lst(t){let x=splitTop(t,'; ');if(x.length===1){const y=splitTop(t,', ');if(y.length>=3&&y.every(z=>z.length<=42))x=y.map(z=>z.replace(/^(and|or) /,''))}return x.map(z=>z.charAt(0).toUpperCase()+z.slice(1))}
-function li(x){const m=x.match(/^([^:()]{2,45}):\s+(.+)$/);return m?`<li class="kv"><span class="k">${esc(m[1])}</span><span class="v">${esc(m[2])}</span></li>`:`<li>${esc(x)}</li>`}
+function rich(t){let o='',b='',d=0;for(let i=0;i<t.length;i++){const ch=t[i];if(ch==='('){if(!d){o+=esc(b);b='';o+='<span class="pn">('}else b+=ch;d++;if(d>1){}}else if(ch===')'&&d>0){d--;b+=ch;if(!d){o+=esc(b)+'</span>';b=''}}else b+=ch}if(d)o+=esc(b)+'</span>';else o+=esc(b);return o.replace(/<span class="pn">\(([^]*?)\)<\/span>/g,(m)=>m)}
+function conn(t){const o=[];let d=0,cur='',c='';const re=/^ (plus|or|then|because) (?!more\b|less\b|fewer\b|greater\b|higher\b|lower\b|equal\b|above\b|below\b)/;for(let i=0;i<t.length;i++){const ch=t[i];if(ch==='('||ch==='[')d++;if(ch===')'||ch===']')d=Math.max(0,d-1);if(!d){const m=t.slice(i).match(re);if(m){o.push({c:c,t:cur.trim()});c=m[1];cur='';i+=m[0].length-1;continue}}cur+=ch}o.push({c:c,t:cur.trim()});return o}
+function blk(x){if(x.length>60){const p=conn(x);if(p.length>1&&p.every(z=>z.t.replace(/\([^)]*\)/g,'').trim().length>=9))return p.map(z=>`<span class="cl">${z.c?`<span class="cn ${z.c}">${z.c}</span>`:''}${rich(z.t)}</span>`).join('')}return rich(x)}
+function li(x){const m=x.match(/^([^:()]{2,45}):\s+(.+)$/);return m?`<li class="kv"><span class="k">${esc(m[1])}</span><span class="v">${blk(m[2])}</span></li>`:`<li>${blk(x)}</li>`}
 function fmtAns(a){const p=splitTop(a,' — ');const head=lst(p[0]);const rest=p.slice(1).join(' — ');
- let h=head.length>1?`<ul class="al">${head.map(li).join('')}</ul>`:`<div class="a">${esc(head[0]||a)}</div>`;
- if(rest){const r=lst(rest);h+=r.length>1?`<ul class="al al2">${r.map(li).join('')}</ul>`:`<div class="a2">${esc(rest)}</div>`}
+ let h=head.length>1?`<ul class="al">${head.map(li).join('')}</ul>`:`<div class="a${(head[0]||a).length>70?' long':''}">${blk(head[0]||a)}</div>`;
+ if(rest){const r=lst(rest);h+=r.length>1?`<ul class="al al2">${r.map(li).join('')}</ul>`:`<div class="a2">${blk(rest)}</div>`}
  return h}
 function render(){
  const s=S.screen; let h='';
@@ -7024,7 +7034,7 @@ function pdf(){
   <table><tr><th>Clue words</th><th>Answer</th><th>Key point</th></tr>${rows.map(c=>`<tr><td class="c">${c.clues.map(esc).join(' + ')}</td><td class="a">${esc(c.answer)}</td><td>${esc(c.tip)}</td></tr>`).join('')}</table>`;
   setTimeout(()=>window.print(),100);
 }
-document.addEventListener('keydown',e=>{if(typeof currentScreen==='undefined'||currentScreen!=='buzz'||S.screen!=='card')return;if(e.key==='ArrowRight')leave('next',next);if(e.key==='ArrowLeft')leave('prev',prev);if(e.key===' '){e.preventDefault();reveal()}});
+document.addEventListener('keydown',e=>{if(typeof currentScreen==='undefined'||currentScreen!=='buzz'||S.screen!=='card')return;if(e.key==='ArrowRight')leave('next',next);if(e.key==='ArrowLeft')leave('prev',prev);if(e.key===' '){e.preventDefault();if(e.repeat)return;if(S.shown)leave('next',next);else reveal()}});
 
 function wireInline(){document.querySelectorAll('#bzx [onclick]').forEach(function(el){var code=el.getAttribute('onclick');el.removeAttribute('onclick');el.addEventListener('click',function(){try{(function(){return eval(code)}).call(this)}catch(e){console.error('bz',e)}})})}
 function bzExit(){currentScreen='home';homeGroup=null;window.render();window.scrollTo(0,0)}
