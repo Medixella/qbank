@@ -3441,8 +3441,11 @@ let OSPE2 = null, o2 = null, o2Timer = null;
 .o2-bc{font-size:12.5px;color:var(--ink-soft);margin:2px 2px 6px}.o2-hd{flex:1;min-width:0}.o2-ty{font-size:19px;font-weight:800;line-height:1.25;color:var(--ink);letter-spacing:-.01em}.o2-sy{font-size:12.5px;color:var(--ink-soft);margin-top:2px}.o2-hd+.o2-kd{align-self:flex-start;margin-top:3px}
 `; document.head.appendChild(st); })();
 const O2_MAN = window.__OSPE2_MAN__ || {};
-function o2Name(sj) { return sj === 'Obs-Gynae' ? 'Obstetrics & Gynaecology' : sj; }
-function o2Scope(sj, sc) { if (sj === 'Obs-Gynae' || sj === 'Paediatrics') return () => true; const m4 = sj === 'Medicine' ? M4_MED : M4_SURG, only = sj === 'Medicine' ? M4_MED_ONLY : M4_SURG; return sy => sc === '4' ? m4.includes(sy) : !only.includes(sy); }
+function o2Name(sj) { if (sj !== 'Obs-Gynae') return sj; const c = (typeof o2 !== 'undefined' && o2) ? o2.sc : 'F'; return c === 'O' ? 'Obstetrics' : c === 'G' ? 'Gynaecology' : 'Obstetrics & Gynaecology'; }
+// which OSPE belongs to a subject page: [ospe subject, scope code] or null
+function o2Of(subject, deck) { if (subject === 'Medicine' || subject === 'Surgery') return [subject, /^Fourth/.test(deck) ? '4' : 'F']; if (!/^Final/.test(deck || '')) return null; if (subject === 'Paediatrics') return ['Paediatrics', 'F']; if (subject === 'Obstetrics') return ['Obs-Gynae', 'O']; if (subject === 'Gynaecology') return ['Obs-Gynae', 'G']; return null; }
+function o2PageOf(sj, sc) { return sj === 'Obs-Gynae' ? (sc === 'O' ? 'Obstetrics' : 'Gynaecology') : sj; }
+function o2Scope(sj, sc) { if (sj === 'Obs-Gynae') return sc === 'O' ? (sy => sy === 'Obstetrics') : sc === 'G' ? (sy => sy === 'Gynaecology') : (() => true); if (sj === 'Paediatrics') return () => true; const m4 = sj === 'Medicine' ? M4_MED : M4_SURG, only = sj === 'Medicine' ? M4_MED_ONLY : M4_SURG; return sy => sc === '4' ? m4.includes(sy) : !only.includes(sy); }
 function o2Count(sj, sc) { const f = o2Scope(sj, sc), m = (O2_MAN[sj] || {}); let n = 0, s = 0; for (const k in m) if (f(k)) { n += m[k]; s++; } return [n, s]; }
 async function o2Load() {
   if (OSPE2) return OSPE2;
@@ -3467,6 +3470,7 @@ async function o2Go(sj, sc, deck) {
   try { osFl = (await getLocalStats()).flagged || {}; } catch (e) { osFl = {}; }
   let t = +lsGet('ln:o2t'); if (!(t >= 0) || lsGet('ln:o2t') == null) t = 3;
   o2 = { sj, sc, deck, sy: null, tp: null, view: 'sys', list: [], i: 0, t, left: t * 60, auto: lsGet('ln:o2a') === '1', paused: false, up: false, openQ: {} };
+  { const sy1 = [...new Set(o2Pool().map(x => x.sy))]; if (sy1.length === 1) { o2.sy = sy1[0]; o2.view = 'topic'; o2.one = true; } }
   currentScreen = 'ospe2'; render(); window.scrollTo(0, 0);
 }
 function o2Pool() { const f = o2Scope(o2.sj, o2.sc); return (OSPE2 || []).filter(x => x.sj === o2.sj && f(x.sy)).sort((a, b) => a.sy.localeCompare(b.sy) || a.tb.localeCompare(b.tb)); }
@@ -3477,7 +3481,7 @@ function o2TimerBoxHTML() {
   <label class="o2-auto"><input type="checkbox" id="o2auto" ${o2.auto ? 'checked' : ''}> Go to the next station when the time ends</label></div>`;
 }
 function o2Crumb() {
-  const a = [o2Name(o2.sj)]; if (o2.sy) a.push(o2.sy); if (o2.tp) a.push(o2.tp); return `<div class="o2-bc">${a.map(escapeHtml).join(' &rsaquo; ')}</div>`;
+  const a = [o2Name(o2.sj)]; if (o2.sy && !o2.one) a.push(o2.sy); if (o2.tp) a.push(o2.tp); return `<div class="o2-bc">${a.map(escapeHtml).join(' &rsaquo; ')}</div>`;
 }
 function o2ListHTML() {
   const pool = o2Pool(); let h = `<div class="topbar"><button class="back" id="o2Back">&#8592;</button><div class="brand">${escapeHtml(o2Name(o2.sj))} &middot; OSPE</div></div><div class="os-wrap">`;
@@ -3490,7 +3494,7 @@ function o2ListHTML() {
     const tt = []; pool.filter(x => x.sy === o2.sy).forEach(x => { let c = tt.find(y => y[0] === x.tb); if (!c) tt.push(c = [x.tb, 0]); c[1]++; });
     tt.sort((a, b) => a[0].localeCompare(b[0]));
     h += `<div class="os-hd"><h2>${escapeHtml(o2.sy)}</h2><p>${pool.filter(x => x.sy === o2.sy).length} stations &middot; pick a topic</p></div>${o2Crumb()}` + o2TimerBoxHTML();
-    h += `<button class="o2-go" id="o2AllSy">Practise all stations in this system</button><div class="o2-rows">` + tt.map(s => `<button class="o2-row" data-o2tp="${escapeHtml(s[0])}"><div class="nm">${escapeHtml(s[0])}</div><div class="ct">${s[1]}</div><div class="ar">&rsaquo;</div></button>`).join('') + '</div>';
+    h += `<button class="o2-go" id="o2AllSy">${o2.one ? 'Practise all stations' : 'Practise all stations in this system'}</button><div class="o2-rows">` + tt.map(s => `<button class="o2-row" data-o2tp="${escapeHtml(s[0])}"><div class="nm">${escapeHtml(s[0])}</div><div class="ct">${s[1]}</div><div class="ar">&rsaquo;</div></button>`).join('') + '</div>';
   } else {
     const l = pool.filter(x => x.sy === o2.sy && x.tb === o2.tp), mk = osMarks();
     h += `<div class="os-hd"><h2>${escapeHtml(o2.tp)}</h2><p>${l.length} station${l.length > 1 ? 's' : ''}</p></div>${o2Crumb()}` + o2TimerBoxHTML();
@@ -3547,8 +3551,8 @@ function o2Back() {
   if (!o2) { goHome(); return; }
   if (o2.view === 'st') { o2Leave(); return; }
   if (o2.view === 'list') { o2.tp = null; o2.view = 'topic'; render(); window.scrollTo(0, 0); return; }
-  if (o2.view === 'topic') { o2.sy = null; o2.view = 'sys'; render(); window.scrollTo(0, 0); return; }
-  clearInterval(o2Timer); homeGroup = (o2.sj === 'Obs-Gynae' || o2.sj === 'Paediatrics') ? 'lumhs:' + o2.deck : 'lumhs:' + o2.deck + ':' + o2.sj; o2 = null; currentScreen = 'home'; render(); window.scrollTo(0, 0);
+  if (o2.view === 'topic' && !o2.one) { o2.sy = null; o2.view = 'sys'; render(); window.scrollTo(0, 0); return; }
+  clearInterval(o2Timer); homeGroup = 'lumhs:' + o2.deck + ':' + o2PageOf(o2.sj, o2.sc); o2 = null; currentScreen = 'home'; render(); window.scrollTo(0, 0);
 }
 function o2Attach() {
   const g = id => document.getElementById(id), on = (id, f) => { const e = g(id); if (e) e.addEventListener('click', f); };
@@ -4689,11 +4693,11 @@ function lumhsCardsHTML(stats) {
     h += card('peds', '&#128444;', 'OSPE' + (ospeIsNew() ? '<span class="os-newtag">NEW</span>' : ''), '113 picture stations &middot; 434 questions &middot; tap to reveal answers', 0, 'data-ospe="1"', null).replace('<h3>OSPE&lt;span class=&quot;os-newtag&quot;&gt;NEW&lt;/span&gt;</h3>', '<h3>OSPE<span class="os-newtag">NEW</span></h3>');
     return h;
   }
-  if (/^(Fourth|Final) Year MBBS$/.test(deck || '') && (parts[2] === 'Medicine' || parts[2] === 'Surgery') && parts.length === 3) {
-    const sj = parts[2], sc = deck[0] === 'F' && deck[1] === 'o' ? '4' : 'F', d = deckSubjects(deck).find(x => x.subject === sj) || { subject: sj, only: null };
-    const c = deckCount(d), oc = o2Count(sj, sc);
-    h += card(sj === 'Medicine' ? 'med' : 'surg', '&#9997;&#65039;', 'MCQs', `${c} questions &middot; ${deckSysList(d).length} systems`, c, `data-subject="${sj}"${d.only ? ` data-only="${escapeHtml(JSON.stringify(d.only))}"` : ''}`, covered(sj, d.only));
-    h += card('peds', '&#128444;&#65039;', 'OSPE', `${oc[0]} picture stations &middot; ${oc[1]} systems &middot; answers hidden until you tap`, 0, `data-ospe2="${sj}|${sc}|${escapeHtml(deck)}"`, null);
+  if (/^(Fourth|Final) Year MBBS$/.test(deck || '') && o2Of(parts[2], deck) && parts.length === 3) {
+    const sj = parts[2], [osj, sc] = o2Of(sj, deck), d = deckSubjects(deck).find(x => x.subject === sj) || { subject: sj, only: null };
+    const c = deckCount(d), oc = o2Count(osj, sc);
+    h += card(({ Medicine: 'med', Surgery: 'surg', Paediatrics: 'peds', Obstetrics: 'peds', Gynaecology: 'med' })[sj] || 'misc', '&#9997;&#65039;', 'MCQs', `${c} questions &middot; ${deckSysList(d).length} systems`, c, `data-subject="${sj}"${d.only ? ` data-only="${escapeHtml(JSON.stringify(d.only))}"` : ''}`, covered(sj, d.only));
+    h += card('peds', '&#128444;&#65039;', 'OSPE', `${oc[0]} picture stations${oc[1] > 1 ? ' &middot; ' + oc[1] + ' systems' : ''} &middot; answers hidden until you tap`, 0, `data-ospe2="${osj}|${sc}|${escapeHtml(deck)}"`, null);
     return h;
   }
   if (parts[2] === 'Practice Bank') {
@@ -4725,10 +4729,8 @@ function lumhsCardsHTML(stats) {
     for (const d of deckSubjects(deck)) {
       const sl = deckSysList(d); let c = deckCount(d), cl2 = '';
       if (((deck === 'Final Year MBBS' && fyActive('F')) || (deck === 'Fourth Year MBBS' && FY_YEAR_OF[d.subject] === '4' && fyActive('4'))) && QBANK.length) { c = QBANK.filter(q => q.subject === d.subject && (!d.only || d.only.includes(q.system)) && fyOk(q)).length; cl2 = ` of ${deckCount(d)}`; }
-      h += card(cl[d.subject] || 'misc', ic[d.subject] || '&#129514;', d.subject, `${c}${cl2} questions &middot; ${sl.length} systems`, c, (deck === 'Fourth Year MBBS' && d.subject === 'Ophthalmology') ? 'data-group="lumhs:Fourth Year MBBS:Ophthalmology"' : ((d.subject === 'Medicine' || d.subject === 'Surgery') && o2Count(d.subject, deck[0] === 'F' && deck[1] === 'o' ? '4' : 'F')[0] > 0) ? `data-group="lumhs:${deck}:${d.subject}"` : `data-subject="${escapeHtml(d.subject)}"${d.only ? ` data-only="${escapeHtml(JSON.stringify(d.only))}"` : ''}`, covered(d.subject, d.only));
+      h += card(cl[d.subject] || 'misc', ic[d.subject] || '&#129514;', d.subject, `${c}${cl2} questions &middot; ${sl.length} systems`, c, (deck === 'Fourth Year MBBS' && d.subject === 'Ophthalmology') ? 'data-group="lumhs:Fourth Year MBBS:Ophthalmology"' : ((() => { const _o = o2Of(d.subject, deck); return _o && o2Count(_o[0], _o[1])[0] > 0; })()) ? `data-group="lumhs:${deck}:${d.subject}"` : `data-subject="${escapeHtml(d.subject)}"${d.only ? ` data-only="${escapeHtml(JSON.stringify(d.only))}"` : ''}`, covered(d.subject, d.only));
     }
-    if (deck === 'Final Year MBBS') { const pc2 = o2Count('Paediatrics', 'F'); if (pc2[0] > 0) h += card('peds', '&#128444;&#65039;', 'OSPE: Paediatrics', `${pc2[0]} picture stations &middot; answers hidden until you tap`, 0, `data-ospe2="Paediatrics|F|${escapeHtml(deck)}"`, null); }
-    if (deck === 'Final Year MBBS') { const oc = o2Count('Obs-Gynae', 'F'); if (oc[0] > 0) h += card('peds', '&#128444;&#65039;', 'OSPE: Obstetrics & Gynaecology', `${oc[0]} picture stations &middot; answers hidden until you tap`, 0, `data-ospe2="Obs-Gynae|F|${escapeHtml(deck)}"`, null); }
     if (deck === 'Final Year MBBS') { const pc = ['Practice Medicine', 'Practice Surgery'].reduce((a, sj) => a + (MANIFEST[sj] || []).reduce((b, x) => b + x.count, 0), 0); if (pc) h += `<div class="pb-sec" style="grid-column:1/-1">Extra practice (not past papers)</div><button class="pb-card" style="grid-column:1/-1" data-group="lumhs:Final Year MBBS:Practice Bank"><div class="pb-ic">&#127919;</div><div class="pb-tx"><span class="pb-new">NEW</span><h3>Practice Bank</h3><p>${pc} exam-style questions &middot; Medicine and Surgery &middot; Easy, Medium, Hard, trick questions and big scenarios</p></div></button>`; }
   }
   return h;
@@ -5989,9 +5991,10 @@ const NEWS = [
   { id: 'n96', silent: true, kind: 'content', date: '23 Dec 2026', title: 'Danish Sajjad Medicine ward tests checked', body: 'The Danish Sajjad Medicine ward tests file was checked against the app. Almost all of it was already in, and 2 new Medicine questions were added with their book page or web source.' },
   { id: 'n97', silent: true, kind: 'study', date: '26 Dec 2026', title: 'MCQ Trap is now made for Final Year', body: 'MCQ Trap is now in Final Year: every question in Medicine, Surgery, Paediatrics, Obstetrics and Gynaecology has an MCQ Trap button. Tap it to see the trap point, the clue, the quick facts, a small table and the related questions, each with its own short note. 484 cards cover all 6,038 Final Year questions.' },
   { id: 'n98', silent: true, kind: 'content', date: '26 Dec 2026', title: 'Unclear questions fixed in Final Year', body: 'Some Final Year questions that had two possible answers or an unclear stem were fixed, not removed (for example persistent diarrhoea, Jones criteria, TB testing, liver abscess and diphtheria contacts). Each fixed question has a short note saying why, checked against the textbooks. Your progress is kept.' },
-  { id: 'n99', silent: true, kind: 'study', date: '26 Dec 2026', title: 'OSPE for Obstetrics & Gynaecology is here', body: '77 Obs-Gynae OSPE stations from the 19LM / 20LM papers, with their pictures and scenarios. Answers stay hidden until you tap, with a timer for each station. The answers were rewritten and checked against Ten Teachers and Essential Obstetrics & Gynaecology. Open Final Year MBBS, then OSPE: Obstetrics & Gynaecology.' },
-  { id: 'n100', silent: true, kind: 'study', date: '26 Dec 2026', title: 'OSPE for Paediatrics is here', body: '81 Paediatrics OSPE stations from the 19LM / 20LM papers, with their pictures: photographs, X-rays, instruments and interactive stations. Answers stay hidden until you tap, with a timer for each station. Answers were checked against Nelson and the IMNCI chart. Open Final Year MBBS, then OSPE: Paediatrics.' },
+  { id: 'n99', silent: true, kind: 'study', date: '26 Dec 2026', title: 'OSPE for Obstetrics & Gynaecology is here', body: '77 Obs-Gynae OSPE stations from the 19LM / 20LM papers, with their pictures and scenarios. Answers stay hidden until you tap, with a timer for each station. The answers were rewritten and checked against Ten Teachers and Essential Obstetrics & Gynaecology. Open Final Year MBBS, then Obstetrics or Gynaecology, then OSPE.' },
+  { id: 'n100', silent: true, kind: 'study', date: '26 Dec 2026', title: 'OSPE for Paediatrics is here', body: '81 Paediatrics OSPE stations from the 19LM / 20LM papers, with their pictures: photographs, X-rays, instruments and interactive stations. Answers stay hidden until you tap, with a timer for each station. Answers were checked against Nelson and the IMNCI chart. Open Final Year MBBS, then Paediatrics, then OSPE.' },
   { id: 'n101', silent: true, kind: 'study', date: '26 Dec 2026', title: 'More Surgery OSPE added', body: '98 new Surgery OSPE stations from the LUMHS surgery OSPE sheets, all with their pictures: instruments, X-rays, clinical photographs and scenario stations. Answers stay hidden until you tap, and were solved from Bailey & Love and Irfan Masood. Open Surgery, then OSPE.' },
+  { id: 'n102', silent: true, kind: 'study', date: '26 Dec 2026', title: 'OSPE now sits inside each subject', body: 'Paediatrics, Obstetrics and Gynaecology now open with two cards, MCQs and OSPE, the same as Medicine and Surgery. Obstetrics shows only its own OSPE stations and Gynaecology only its own. The separate OSPE cards on the Final Year page are gone.' },
 ];
 function newsSeen() { try { return JSON.parse(lsGet('newsSeen') || 'null'); } catch (e) { return null; } }
 function newsMark() { try { lsSet('newsSeen', JSON.stringify(NEWS.map(n => n.id))); } catch (e) {} }
