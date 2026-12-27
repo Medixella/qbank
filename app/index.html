@@ -166,6 +166,20 @@ html[data-theme=dark] .fy-chip.on{background:#14B8A6;border-color:#5EEAD4;color:
 .flag-row{display:flex;justify-content:flex-end;margin:2px 0 14px;}
 .flag-btn{background:none;border:1px solid var(--line);border-radius:20px;padding:6px 12px;font-size:12px;color:var(--ink-soft);cursor:pointer;display:flex;align-items:center;gap:5px;}
 .flag-btn.flagged{background:var(--gold-light);border-color:var(--gold);color:var(--gold);font-weight:700;}
+.flag-row{gap:8px;align-items:stretch;}
+.fav-btn{padding:0 11px;justify-content:center;}
+.fav-btn svg,.os-ft button.fv svg{display:block;width:15px;height:15px;}
+.fav-btn svg path,.os-ft button.fv svg path{fill:#fff;stroke:#8a8a8a;stroke-width:1.8;stroke-linejoin:round;transition:fill .15s,stroke .15s;}
+.fav-btn.on svg path,.os-ft button.fv.on svg path{fill:#e53935;stroke:#e53935;}
+.fav-btn.on{border-color:#f3b3b1;background:#fff5f5;}
+.fav-btn.pop svg,.os-ft button.fv.pop svg{animation:favpop .3s ease;}
+@keyframes favpop{0%{transform:scale(1)}45%{transform:scale(1.35)}100%{transform:scale(1)}}
+.os-ft button.fv{display:inline-flex;align-items:center;justify-content:center;padding:6px 10px}
+.os-ft button.fv.on{border-color:#f3b3b1;background:#fff5f5}
+html[data-theme=dark] .fav-btn svg path,html[data-theme=dark] .os-ft button.fv svg path{fill:transparent;stroke:#b5b5b5}
+html[data-theme=dark] .fav-btn.on svg path,html[data-theme=dark] .os-ft button.fv.on svg path{fill:#ef5350;stroke:#ef5350}
+html[data-theme=dark] .fav-btn.on,html[data-theme=dark] .os-ft button.fv.on{background:#3a1f1f;border-color:#7a3a3a}
+.fav-ic{color:#e53935}
 .mastery-banner{background:var(--teal-light);color:var(--teal);border-radius:var(--radius-sm);padding:12px 14px;font-size:13px;line-height:1.5;margin-bottom:14px;font-weight:600;}
 
 .explain-box{font-size:16.5px;margin-top:16px;border-top:1px dashed var(--line);padding-top:16px;}
@@ -2073,7 +2087,8 @@ async function getLocalStats() {
   if (raw) {
     try { statsCache = JSON.parse(raw); } catch (e) { statsCache = null; }
   }
-  if (!statsCache) { const dflt = { attempts: {}, flagged: {}, sessions: [], streak: { current: 0, longest: 0, lastActiveDate: null } }; if (!userName) return dflt; statsCache = dflt; }
+  if (!statsCache) { const dflt = { attempts: {}, flagged: {}, fav: {}, sessions: [], streak: { current: 0, longest: 0, lastActiveDate: null } }; if (!userName) return dflt; statsCache = dflt; }
+  if (!statsCache.fav) statsCache.fav = {};
   if (!statsCache.streak) statsCache.streak = { current: 0, longest: 0, lastActiveDate: null };
   return statsCache;
 }
@@ -2559,6 +2574,7 @@ function accMergeStats(a, b) {
       out.attempts[q] = Object.assign({}, base, { seen: Math.max(r.seen || 0, p.seen || 0), correctCount: Math.max(r.correctCount || 0, p.correctCount || 0) });
     }
     out.flagged = Object.assign({}, y.flagged, x.flagged);
+    out.fav = Object.assign({}, y.fav, x.fav);
     const seen = {}, ss = [];
     (x.sessions || []).concat(y.sessions || []).forEach(s => { const k = s.date + '|' + s.total; if (!seen[k]) { seen[k] = 1; ss.push(s); } });
     out.sessions = ss.sort((p, q) => (p.date || 0) - (q.date || 0));
@@ -3185,7 +3201,7 @@ function pbExtras(q) {
 }
 // ===================== OSPE (Ophthalmology, picture stations) =====================
 const OS_NEW_UNTIL = Date.UTC(2026, 11, 14, 13, 0, 0);   // small NEW mark for 72 hours from 11 Dec 2026
-let OSPE = null, osFl = {}, osS = { ch: 'All', lim: 12, set: null, revealAll: false, banner: '' }, osMock = null, osTimer = null;
+let OSPE = null, osFl = {}, osFv = {}, osS = { ch: 'All', lim: 12, set: null, revealAll: false, banner: '' }, osMock = null, osTimer = null;
 (function () { const st = document.createElement('style'); st.id = 'mx-os'; st.textContent = `
 .os-wrap{padding:0 14px 20px;max-width:760px;width:100%;min-width:0;box-sizing:border-box;margin:0 auto;overflow-x:hidden}.os-wrap *{min-width:0}
 .os-hd{padding:14px 2px 8px}.os-hd h2{margin:0;font-size:21px;color:var(--ink)}.os-hd p{margin:3px 0 0;font-size:13px;color:var(--ink-soft)}
@@ -3244,7 +3260,7 @@ async function ospeLoad() {
 async function goOspe() {
   mxqToast('Opening OSPE…');
   const d = await ospeLoad(); if (!d) return;
-  try { osFl = (await getLocalStats()).flagged || {}; } catch (e) { osFl = {}; }
+  try { const _s = await getLocalStats(); osFl = _s.flagged || {}; osFv = _s.fav || {}; } catch (e) { osFl = {}; osFv = {}; }
   osS = { ch: 'All', lim: 12, set: null, revealAll: false, banner: '' }; osMock = null;
   currentScreen = 'ospe'; render(); window.scrollTo(0, 0);
 }
@@ -3253,6 +3269,7 @@ function osList() {
   let l = OSPE || [];
   if (osS.set) { const s = new Set(osS.set); l = l.filter(x => s.has(x.id)); }
   else if (osS.ch === 'Flagged') l = l.filter(x => osFl[x.id]);
+  else if (osS.ch === 'Favourites') l = l.filter(x => osFv[x.id]);
   else if (osS.ch !== 'All') l = l.filter(x => x.ch === osS.ch);
   return l;
 }
@@ -3266,18 +3283,18 @@ function osStationHTML(x, n) {
   });
   if (x.rev && x.rev.length) h += `<div class="os-rev"><button data-rev="1">&#128214; Quick revision &middot; ${escapeHtml(x.t || 'whole topic')}</button><div class="os-rb">${x.rev.map((r, i) => `<div class="os-rr ${r[0] === 'Exam tip' ? 'tip' : ''}" data-hk="${x.id}|r${i}"><b>${escapeHtml(r[0])}</b>${escapeHtml(r[1])}</div>`).join('')}</div></div>`;
   const hn = !!qnGet(x.id).trim();
-  h += `<div class="os-ft"><button class="fl ${osFl[x.id] ? 'on' : ''}" data-flag="1">&#9873; ${osFl[x.id] ? 'Flagged' : 'Flag'}</button><button class="nt ${hn ? 'has' : ''}" data-note="1">&#9998; ${hn ? 'My note •' : 'My note'}</button><button class="k ${mk === 1 ? 'on' : ''}" data-mark="1">&#10003; I knew it</button><button class="r ${mk === 0 ? 'on' : ''}" data-mark="0">&#8635; Review again</button></div>`;
+  h += `<div class="os-ft"><button class="fv ${osFv[x.id] ? 'on' : ''}" data-fav="1" aria-label="Add to my favourites">${HEART_SVG}</button><button class="fl ${osFl[x.id] ? 'on' : ''}" data-flag="1">&#9873; ${osFl[x.id] ? 'Flagged' : 'Flag'}</button><button class="nt ${hn ? 'has' : ''}" data-note="1">&#9998; ${hn ? 'My note •' : 'My note'}</button><button class="k ${mk === 1 ? 'on' : ''}" data-mark="1">&#10003; I knew it</button><button class="r ${mk === 0 ? 'on' : ''}" data-mark="0">&#8635; Review again</button></div>`;
   h += `<div class="os-note ${hn ? 'open' : ''}"><textarea data-ta="1" placeholder="Write your own note here. It saves by itself.">${escapeHtml(qnGet(x.id))}</textarea></div></div>`;
   return h;
 }
 function ospeHTML() {
   const st = OSPE || [], mk = osMarks(), done = st.filter(x => mk[x.id] === 1).length;
   const chs = []; st.forEach(x => { let c = chs.find(y => y[0] === x.ch); if (!c) chs.push(c = [x.ch, 0]); c[1]++; });
-  const nF = st.filter(x => osFl[x.id]).length, list = osList(), shown = list.slice(0, osS.lim);
+  const nF = st.filter(x => osFl[x.id]).length, nV = st.filter(x => osFv[x.id]).length, list = osList(), shown = list.slice(0, osS.lim);
   let h = `<div class="topbar"><button class="back" id="osBack">&#8592;</button><div class="brand">Ophthalmology &middot; OSPE</div></div><div class="os-wrap">`;
   h += `<div class="os-hd"><h2>OSPE</h2><p>${st.length} stations &middot; ${st.reduce((a, x) => a + x.qs.length, 0)} questions &middot; ${done} marked &ldquo;I knew it&rdquo;</p><div class="os-act"><button class="os-btn p" id="osMockBtn">&#9201; OSPE mock</button><button class="os-btn ${osS.revealAll ? 'on' : ''}" id="osAll">${osS.revealAll ? 'Hide all answers' : 'Show all answers'}</button></div></div>`;
   if (osS.banner) h += `<div class="os-ban">${escapeHtml(osS.banner)} <button class="link-btn" id="osCl" style="margin-left:6px">Show all stations</button></div>`;
-  if (!osS.set) h += `<div class="os-chips"><button class="os-chip ${osS.ch === 'All' ? 'on' : ''}" data-ch="All">All<b>${st.length}</b></button>${nF ? `<button class="os-chip ${osS.ch === 'Flagged' ? 'on' : ''}" data-ch="Flagged">&#9873; Flagged<b>${nF}</b></button>` : ''}${chs.map(c => `<button class="os-chip ${osS.ch === c[0] ? 'on' : ''}" data-ch="${escapeHtml(c[0])}">${escapeHtml(c[0])}<b>${c[1]}</b></button>`).join('')}</div>`;
+  if (!osS.set) h += `<div class="os-chips"><button class="os-chip ${osS.ch === 'All' ? 'on' : ''}" data-ch="All">All<b>${st.length}</b></button>${nF ? `<button class="os-chip ${osS.ch === 'Flagged' ? 'on' : ''}" data-ch="Flagged">&#9873; Flagged<b>${nF}</b></button>` : ''}${nV ? `<button class="os-chip ${osS.ch === 'Favourites' ? 'on' : ''}" data-ch="Favourites"><span class="fav-ic">&#9829;</span> Favourites<b>${nV}</b></button>` : ''}${chs.map(c => `<button class="os-chip ${osS.ch === c[0] ? 'on' : ''}" data-ch="${escapeHtml(c[0])}">${escapeHtml(c[0])}<b>${c[1]}</b></button>`).join('')}</div>`;
   h += shown.map((x, i) => osStationHTML(x, i + 1)).join('');
   if (!list.length) h += `<p style="text-align:center;color:var(--ink-soft);padding:30px 0">Nothing here yet.</p>`;
   if (list.length > shown.length) h += `<button class="os-more" id="osMore">Show more (${list.length - shown.length} left)</button>`;
@@ -3362,6 +3379,10 @@ document.addEventListener('click', e => {
   if (rv) { const qb = rv.closest('.os-q'); qb.classList.toggle('open'); rv.textContent = qb.classList.contains('open') ? 'Hide answer' : 'Reveal answer'; return; }
   const rb = t.closest && t.closest('[data-rev]'); if (rb) { rb.parentNode.classList.toggle('open'); return; }
   if (!stn) return; const id = stn.getAttribute('data-os');
+  if (t.closest('[data-fav]')) {
+    toggleFav(id).then(on => { if (on) osFv[id] = true; else delete osFv[id]; const b = stn.querySelector('[data-fav]'); b.classList.toggle('on', on); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); });
+    return;
+  }
   if (t.closest('[data-flag]')) {
     getLocalStats().then(s => { if (osFl[id]) { delete osFl[id]; delete s.flagged[id]; } else { osFl[id] = true; s.flagged[id] = true; } saveLocalStats(); const b = stn.querySelector('[data-flag]'); b.classList.toggle('on', !!osFl[id]); b.innerHTML = '&#9873; ' + (osFl[id] ? 'Flagged' : 'Flag'); });
   } else if (t.closest('[data-note]')) {
@@ -3467,7 +3488,7 @@ async function o2Load() {
 async function o2Go(sj, sc, deck) {
   mxqToast('Opening OSPE…');
   const d = await o2Load(); if (!d) return;
-  try { osFl = (await getLocalStats()).flagged || {}; } catch (e) { osFl = {}; }
+  try { const _s = await getLocalStats(); osFl = _s.flagged || {}; osFv = _s.fav || {}; } catch (e) { osFl = {}; osFv = {}; }
   let t = +lsGet('ln:o2t'); if (!(t >= 0) || lsGet('ln:o2t') == null) t = 3;
   o2 = { sj, sc, deck, sy: null, tp: null, view: 'sys', list: [], i: 0, t, left: t * 60, auto: lsGet('ln:o2a') === '1', paused: false, up: false, openQ: {} };
   { const sy1 = [...new Set(o2Pool().map(x => x.sy))]; if (sy1.length === 1) { o2.sy = sy1[0]; o2.view = 'topic'; o2.one = true; } }
@@ -3516,7 +3537,7 @@ function o2StationHTML() {
   });
   h += `<div style="padding:0 12px 8px"><button class="os-btn" id="o2ShowAll" style="width:100%">Show all answers</button></div>`;
   if (x.rf || x.yr) h += `<div class="o2-rf">${x.rf ? 'Book: ' + escapeHtml(x.rf) : ''}${x.rf && x.yr ? ' &middot; ' : ''}${x.yr ? 'Asked: ' + escapeHtml(x.yr) : ''}</div>`;
-  h += `<div class="os-ft"><button class="fl ${osFl[x.id] ? 'on' : ''}" data-flag="1">&#9873; ${osFl[x.id] ? 'Flagged' : 'Flag'}</button><button class="nt ${hn ? 'has' : ''}" data-note="1">&#9998; ${hn ? 'My note •' : 'My note'}</button><button class="k ${mk === 1 ? 'on' : ''}" data-mark="1">&#10003; I knew it</button><button class="r ${mk === 0 ? 'on' : ''}" data-mark="0">&#8635; Review again</button></div>`;
+  h += `<div class="os-ft"><button class="fv ${osFv[x.id] ? 'on' : ''}" data-fav="1" aria-label="Add to my favourites">${HEART_SVG}</button><button class="fl ${osFl[x.id] ? 'on' : ''}" data-flag="1">&#9873; ${osFl[x.id] ? 'Flagged' : 'Flag'}</button><button class="nt ${hn ? 'has' : ''}" data-note="1">&#9998; ${hn ? 'My note •' : 'My note'}</button><button class="k ${mk === 1 ? 'on' : ''}" data-mark="1">&#10003; I knew it</button><button class="r ${mk === 0 ? 'on' : ''}" data-mark="0">&#8635; Review again</button></div>`;
   h += `<div class="os-note ${hn ? 'open' : ''}"><textarea data-ta="1" placeholder="Write your own note here. It saves by itself.">${escapeHtml(qnGet(x.id))}</textarea></div></div></div><div class="o2-sp"></div>`;
   h += `<div class="o2-bar"><button id="o2Pv" ${o2.i === 0 ? 'disabled' : ''}>&#8249; Previous</button><button class="ex" id="o2Exit2">Exit</button><button class="nx" id="o2Nx">${o2.i + 1 < n ? 'Next &#8250;' : 'Finish'}</button></div>`;
   return h;
@@ -3582,6 +3603,10 @@ document.addEventListener('click', e => {
   if (z) { const d = document.createElement('div'); d.className = 'os-zoom'; d.innerHTML = `<img src="${z.src}">`; d.addEventListener('click', () => d.remove()); document.body.appendChild(d); return; }
   const id = stn.getAttribute('data-os'), rv = t.closest('[data-rv]');
   if (rv) { const qb = rv.closest('.os-q'), i = rv.getAttribute('data-rv'); qb.classList.toggle('open'); const op = qb.classList.contains('open'); o2.openQ[id + '|' + i] = op; rv.textContent = op ? 'Hide answer' : 'Reveal answer'; return; }
+  if (t.closest('[data-fav]')) {
+    toggleFav(id).then(on => { if (on) osFv[id] = true; else delete osFv[id]; const b = stn.querySelector('[data-fav]'); b.classList.toggle('on', on); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); });
+    return;
+  }
   if (t.closest('[data-flag]')) {
     getLocalStats().then(s => { if (osFl[id]) { delete osFl[id]; delete s.flagged[id]; } else { osFl[id] = true; s.flagged[id] = true; } saveLocalStats(); const b = stn.querySelector('[data-flag]'); b.classList.toggle('on', !!osFl[id]); b.innerHTML = '&#9873; ' + (osFl[id] ? 'Flagged' : 'Flag'); });
   } else if (t.closest('[data-note]')) {
@@ -3915,6 +3940,14 @@ async function changeAnswer() {
   render();
 }
 
+const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 2.8 5 6.2 5c2 0 3.4 1.1 4.3 2.4h3.0C14.4 6.1 15.800 5 17.800 5c3.400 0 5.200 3.600 3.800 6.800C19.500 16.400 12 21 12 21z"/></svg>';
+function isFav(id) { return !!((statsCache && statsCache.fav) || {})[id]; }
+async function toggleFav(id) {
+  const st = await getLocalStats(); if (!st.fav) st.fav = {};
+  if (st.fav[id]) delete st.fav[id]; else st.fav[id] = true;
+  saveLocalStats();
+  return !!st.fav[id];
+}
 function toggleFlag() {
   const q = currentQuestion();
   session.flags[q.id] = !session.flags[q.id];
@@ -4557,6 +4590,10 @@ function homeHTML() {
       <div class="lr-main"><div class="lr-title">Review flagged questions</div><div class="lr-sub">Everything you've marked for review</div></div>
       <div class="lr-badge">${Object.keys(stats.flagged||{}).length}</div>
     </div>`;
+  if (!homeGroup) html += `<div class="list-row" data-action="fav">
+      <div class="lr-main"><div class="lr-title"><span class="fav-ic">&#9829;</span> My favourites</div><div class="lr-sub">Questions you saved with the heart</div></div>
+      <div class="lr-badge">${Object.keys(stats.fav||{}).length}</div>
+    </div>`;
 
   if (!homeGroup && !TRIAL) html += subEndCardHTML();
   html += `<div class="credit-foot"><img src="${MARK_URI}" alt=""><div>Medixella Qbank<br><small style="opacity:.8;font-size:12.5px;font-weight:600">Version 3 &middot; Updated ${window.__BUILD__ || '5 Dec 2026'}</small></div></div>`;
@@ -4789,13 +4826,13 @@ async function goPicker(kind) {
 }
 function pickerPool(kind) {
   const stats = statsCache || { attempts: {}, flagged: {} };
-  return QBANK.filter(q => kind === 'flagged' ? !!stats.flagged[q.id] : (stats.attempts[q.id] && stats.attempts[q.id].lastCorrect === false));
+  return QBANK.filter(q => kind === 'fav' ? !!(stats.fav || {})[q.id] : kind === 'flagged' ? !!stats.flagged[q.id] : (stats.attempts[q.id] && stats.attempts[q.id].lastCorrect === false));
 }
 let pickerSubj = null;
 function pickerGroupHTML(kind, pool, s) {
   const sub = pool.filter(q => q.subject === s), by = {};
   for (const q of sub) { const c = qChips(q), sy = c.sys || q.system || 'Other', e = by[sy] || (by[sy] = { n: 0, top: {} }); e.n++; const t = c.topic; if (t) e.top[t] = (e.top[t] || 0) + 1; }
-  const word = kind === 'flagged' ? 'flagged' : 'wrong';
+  const word = kind === 'fav' ? 'favourite' : kind === 'flagged' ? 'flagged' : 'wrong';
   let h = `<div class="topbar"><button class="back" id="pkBack">&#8592;</button><div class="brand">${escapeHtml(s)}</div></div>`;
   h += `<div class="setup-header"><h2>${sub.length} ${word} question${sub.length === 1 ? '' : 's'}</h2><p>Grouped by system and topic. Tap a system or a topic to practise just those questions.</p></div><div class="pk-list">`;
   h += `<button class="pk-card all" data-pk="${escapeHtml(s)}"><div class="pk-t"><b>All ${escapeHtml(s)}</b><small>${Object.keys(by).length} system${Object.keys(by).length === 1 ? '' : 's'}</small></div><div class="pk-n">${sub.length}</div></button>`;
@@ -4812,9 +4849,9 @@ function pickerHTML() {
   const subs = Object.keys(MANIFEST).filter(s => by[s]);
   if (pickerSubj && by[pickerSubj]) return pickerGroupHTML(kind, pool, pickerSubj);
   pickerSubj = null;
-  let h = `<div class="topbar"><button class="back" data-back="home">&#8592;</button><div class="brand">${kind === 'flagged' ? 'Flagged questions' : 'Redo incorrect questions'}</div></div>`;
-  h += `<div class="setup-header"><h2>${kind === 'flagged' ? 'Review flagged' : 'Redo what you got wrong'}</h2><p>Choose a subject. Inside it your questions are grouped by system and topic, so you can see exactly where you went wrong.</p></div>`;
-  if (!pool.length) return h + `<div class="empty-state"><div class="ic">${kind === 'flagged' ? '&#9873;' : '&#10003;'}</div><p>${kind === 'flagged' ? 'Nothing flagged yet. Tap the flag on any question to save it here.' : 'No incorrect questions right now. Keep practising!'}</p></div>` + tabbarHTML('home');
+  let h = `<div class="topbar"><button class="back" data-back="home">&#8592;</button><div class="brand">${kind === 'fav' ? 'My favourites' : kind === 'flagged' ? 'Flagged questions' : 'Redo incorrect questions'}</div></div>`;
+  h += `<div class="setup-header"><h2>${kind === 'fav' ? 'My favourites' : kind === 'flagged' ? 'Review flagged' : 'Redo what you got wrong'}</h2><p>${kind === 'fav' ? 'Choose a subject. Inside it your favourite questions are grouped by system and topic.' : 'Choose a subject. Inside it your questions are grouped by system and topic, so you can see exactly where you went wrong.'}</p></div>`;
+  if (!pool.length) return h + `<div class="empty-state"><div class="ic">${kind === 'fav' ? '<span class="fav-ic">&#9829;</span>' : kind === 'flagged' ? '&#9873;' : '&#10003;'}</div><p>${kind === 'fav' ? 'No favourites yet. Tap the heart on any question to save it here.' : kind === 'flagged' ? 'Nothing flagged yet. Tap the flag on any question to save it here.' : 'No incorrect questions right now. Keep practising!'}</p></div>` + tabbarHTML('home');
   h += `<div class="pk-list">`;
   h += `<button class="pk-card all" data-pk="*"><div class="pk-t"><b>All subjects</b><small>${subs.length} subject${subs.length === 1 ? '' : 's'}</small></div><div class="pk-n">${pool.length}</div></button>`;
   for (const s of subs) {
@@ -4832,7 +4869,7 @@ async function attachPickerEvents() {
     const stats = await getLocalStats(); let pool = pickerPool(pickerKind).filter(filter);
     if (!pool.length) return;
     pool = shuffle(pool).slice(0, 100);
-    const label = pickerKind === 'flagged' ? 'Flagged' : 'Redo incorrect';
+    const label = pickerKind === 'fav' ? 'Favourites' : pickerKind === 'flagged' ? 'Flagged' : 'Redo incorrect';
     beginSession(pool, { kind: 'block', title: label + (title ? ' · ' + title : ''), subject: subj, mode: 'untimed', reviewMode: 'immediate' }, stats);
   };
   document.querySelectorAll('[data-pk]').forEach(el => el.addEventListener('click', () => {
@@ -5194,7 +5231,7 @@ function quizHTML() {
   html += pbCaseHTML(q);
   { const _yt = mxYearTag(q); html += `<p class="qstem">${escapeHtml(q.stem)}${_yt ? ' <span class="qyr">(' + escapeHtml(_yt) + ')</span>' : ''}</p>`; }
 
-  html += `<div class="flag-row"><button class="flag-btn ${session.flags[q.id]?'flagged':''}" id="flagBtn">&#9873; ${session.flags[q.id]?'Flagged':'Flag for review'}</button></div>`;
+  html += `<div class="flag-row"><button class="flag-btn ${session.flags[q.id]?'flagged':''}" id="flagBtn">&#9873; ${session.flags[q.id]?'Flagged':'Flag for review'}</button><button class="flag-btn fav-btn ${isFav(q.id)?'on':''}" id="favBtn" aria-pressed="${isFav(q.id)?'true':'false'}" aria-label="Add to my favourites" title="Add to my favourites">${HEART_SVG}</button></div>`;
 
   html += `<div class="qoptions">`;
   for (const letter of mxOrder(q)) {
@@ -5302,6 +5339,7 @@ function attachQuizEvents() {
   document.querySelectorAll('[data-mxtrap]').forEach(b => b.addEventListener('click', () => { const p = b.nextElementSibling, o = p.hidden; p.hidden = !o; b.setAttribute('aria-expanded', String(o)); b.classList.toggle('on', o); if (o) { try { p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} } }));
   document.querySelectorAll('[data-mxcmp]').forEach(b => b.addEventListener('click', () => { const w = b.nextElementSibling, o = w.hidden; w.hidden = !o; b.setAttribute('aria-expanded', String(o)); b.classList.toggle('on', o); }));
   document.getElementById('flagBtn').addEventListener('click', toggleFlag);
+  { const fb = document.getElementById('favBtn'); if (fb) fb.addEventListener('click', async () => { const q = currentQuestion(); const on = await toggleFav(q.id); fb.classList.toggle('on', on); fb.setAttribute('aria-pressed', on ? 'true' : 'false'); fb.classList.remove('pop'); void fb.offsetWidth; fb.classList.add('pop'); }); }
   const palB = document.getElementById('palBtn'); if (palB) palB.addEventListener('click', () => { session.showPalette = true; render(); });
   const palC = document.getElementById('palClose'); if (palC) palC.addEventListener('click', () => { session.showPalette = false; render(); });
   document.querySelectorAll('[data-goto]').forEach(el => el.addEventListener('click', () => { session.idx = parseInt(el.getAttribute('data-goto'), 10); session.showPalette = false; saveSession(); render(); }));
@@ -6008,6 +6046,7 @@ const NEWS = [
   { id: 'n107', silent: true, kind: 'content', date: '26 Dec 2026', title: 'GIT ward test (9 April 2026) checked against the app', body: 'We checked the 20-question Gastroenterology and Hepatology ward test (pancreatitis, GI bleeding, ascites, cirrhosis, diarrhoea). 19 of the 20 questions were already in the app with book-checked explanations, so nothing was duplicated. One new question was added: coffee-ground vomiting suggests altered blood in the stomach. Open Medicine, Gastroenterology, GI bleeding.' },
   { id: 'n108', silent: true, kind: 'content', date: '26 Dec 2026', title: 'Search now works when you paste a whole question', body: 'You can now copy a whole question with its options (A. B. C.) and paste it into the search box. The option letters are ignored, so it finds the question. You can also search by question ID, for example PEDS-0401. Questions that are not saved on your phone yet can only be found by topic name or ID, so tap Save now on the Saving for offline card on the home page to save them all.' },
   { id: 'n109', silent: true, kind: 'content', date: '27 Dec 2026', title: '22LM Annual Exam (Paper III, 4th Year) added', body: 'The recalled questions of the 22LM Annual Exam, Paper III, are now in Fourth Year: Psychiatry, Nephrology, Urology, Neurology and Neurosurgery. 93 of the 99 recalled questions are covered. 63 were already in the app and are now marked, and 30 new questions were added with book-checked answers. In Fourth Year, open Medicine or Surgery > MCQs and tap 22LM Annual under Which papers? to practise only these. The same filter shows on the Fourth Year page. Six recalled questions are not added yet because the books do not support their answers.' },
+  { id: 'n110', silent: true, kind: 'content', date: '27 Dec 2026', title: 'New: favourite questions with a heart', body: 'Every question now has a heart next to Flag. Tap it and it turns red. Tap again to remove it. Hearts are also on OSPE stations. Open Home > My favourites to practise only your favourite questions, sorted by subject, system and topic. Your favourites are saved with your account.' },
 ];
 function newsSeen() { try { return JSON.parse(lsGet('newsSeen') || 'null'); } catch (e) { return null; } }
 function newsMark() { try { lsSet('newsSeen', JSON.stringify(NEWS.map(n => n.id))); } catch (e) {} }
